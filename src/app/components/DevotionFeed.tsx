@@ -7,7 +7,7 @@ interface DevotionFeedProps {
 
 export function DevotionFeed({ devotions, onOpenPost }: DevotionFeedProps) {
   return (
-    <div className="space-y-4">
+    <div className="divide-y divide-border">
       {devotions.map((devotion) => (
         <DevotionCard key={devotion.id} devotion={devotion} onOpenPost={onOpenPost} />
       ))}

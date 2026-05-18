@@ -1,4 +1,4 @@
-import { Heart, MessageCircle, Share2, BookOpen } from 'lucide-react';
+import { Heart, MessageCircle, BookOpen } from 'lucide-react';
 import { useState } from 'react';
 
 export interface Devotion {
@@ -34,52 +34,44 @@ export function DevotionCard({ devotion, onOpenPost }: DevotionCardProps) {
   return (
     <div
       onClick={() => onOpenPost(devotion.id)}
-      className="bg-card border border-border rounded-lg p-4 shadow-sm active:opacity-80 transition-opacity cursor-pointer"
+      className="py-4 cursor-pointer active:opacity-60 transition-opacity"
     >
-      <div className="flex items-center gap-2 mb-3">
-        <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-sm text-primary">
+      <div className="flex items-center gap-3 mb-2.5">
+        <div className="w-9 h-9 rounded-full bg-primary/10 ring-1 ring-primary/25 flex items-center justify-center text-sm font-medium text-primary flex-shrink-0">
           {devotion.authorAvatar}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-medium text-card-foreground text-sm">{devotion.author}</p>
+          <p className="font-medium text-foreground text-sm truncate">{devotion.author}</p>
           <p className="text-xs text-muted-foreground">{devotion.timestamp}</p>
         </div>
       </div>
 
-      <div className="mb-3 p-3 bg-secondary/50 rounded-md border-l-4 border-primary">
-        <div className="flex items-center gap-2">
-          <BookOpen className="w-4 h-4 text-primary flex-shrink-0" />
-          <p className="text-sm font-medium text-primary">{devotion.scripture}</p>
-        </div>
+      <div className="flex items-center gap-1.5 mb-1.5">
+        <BookOpen className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+        <p className="text-sm font-medium text-primary truncate">{devotion.scripture}</p>
       </div>
 
-      <p className="text-sm text-card-foreground leading-relaxed mb-3">
+      <p className="text-sm text-foreground/90 leading-relaxed mb-3 line-clamp-3">
         {devotion.reflection}
       </p>
 
-      <div className="flex items-center gap-4 pt-3 border-t border-border">
+      <div className="flex items-center gap-1">
         <button
           onClick={(e) => {
             e.stopPropagation();
             handleLike();
           }}
-          className={`flex items-center gap-2 transition-colors ${
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm transition-colors ${
             isLiked ? 'text-destructive' : 'text-muted-foreground active:text-foreground'
           }`}
         >
           <Heart className={`w-5 h-5 ${isLiked ? 'fill-current' : ''}`} />
-          <span className="text-sm">{likes}</span>
+          <span>{likes}</span>
         </button>
-        <div className="flex items-center gap-2 text-muted-foreground">
+        <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm text-muted-foreground">
           <MessageCircle className="w-5 h-5" />
-          <span className="text-sm">{devotion.comments}</span>
+          <span>{devotion.comments}</span>
         </div>
-        <button
-          onClick={(e) => e.stopPropagation()}
-          className="flex items-center gap-2 text-muted-foreground active:text-foreground transition-colors ml-auto"
-        >
-          <Share2 className="w-5 h-5" />
-        </button>
       </div>
     </div>
   );

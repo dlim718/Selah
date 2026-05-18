@@ -1,4 +1,4 @@
-import { Settings, Award, BookOpen, Heart, Calendar, MapPin, Instagram } from 'lucide-react';
+import { Settings, Award, BookOpen, Heart, Calendar, MapPin, Instagram, Flame } from 'lucide-react';
 import { UserProfile } from './EditProfile';
 
 interface ProfileTabProps {
@@ -7,9 +7,11 @@ interface ProfileTabProps {
 }
 
 export function ProfileTab({ profile, onEditProfile }: ProfileTabProps) {
+  const social = { followers: 248, following: 186 };
+
   const stats = [
     { label: 'Total Devotions', value: 42, icon: BookOpen },
-    { label: 'Likes Received', value: 328, icon: Heart },
+    { label: 'Current Streak', value: 7, icon: Flame },
     { label: 'Days Active', value: 89, icon: Calendar },
     { label: 'Achievements', value: 7, icon: Award },
   ];
@@ -41,48 +43,76 @@ export function ProfileTab({ profile, onEditProfile }: ProfileTabProps) {
             {profile.avatar}
           </div>
           <h2 className="text-xl text-foreground mb-1">{profile.name}</h2>
-          <p className="text-sm text-muted-foreground mb-1">@{profile.username}</p>
+          <p className="text-sm text-muted-foreground">@{profile.username}</p>
 
           {profile.bio && (
-            <p className="text-sm text-foreground text-center max-w-xs mb-2 mt-2">
+            <p className="text-sm text-foreground text-center max-w-xs mt-2">
               {profile.bio}
             </p>
           )}
 
-          <div className="flex flex-wrap justify-center gap-3 mb-4 mt-2">
-            {profile.city && (
-              <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                <MapPin className="w-4 h-4" />
-                <span>{profile.city}</span>
-              </div>
-            )}
-            {profile.instagram && (
-              <a
-                href={`https://instagram.com/${profile.instagram}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 text-sm text-primary"
-              >
-                <Instagram className="w-4 h-4" />
-                <span>@{profile.instagram}</span>
-              </a>
-            )}
+          {/* Followers / Following */}
+          <div className="flex items-stretch gap-8 mt-4 mb-5">
+            <div className="text-center">
+              <p className="text-lg font-medium text-foreground">{social.followers}</p>
+              <p className="text-xs text-muted-foreground">Followers</p>
+            </div>
+            <div className="w-px bg-border" />
+            <div className="text-center">
+              <p className="text-lg font-medium text-foreground">{social.following}</p>
+              <p className="text-xs text-muted-foreground">Following</p>
+            </div>
           </div>
 
-          {profile.favoriteVerse && (
-            <div className="bg-card/50 rounded-lg p-3 mb-4 max-w-xs">
-              <p className="text-xs text-muted-foreground mb-1">FAVORITE VERSE</p>
-              <p className="text-sm text-foreground font-medium">{profile.favoriteVerse}</p>
-            </div>
-          )}
+          {/* Consolidated details */}
+          <div className="w-full max-w-xs bg-card/60 backdrop-blur-sm rounded-xl border border-border p-4 space-y-3">
+            {(profile.city || profile.instagram) && (
+              <div className="space-y-2">
+                {profile.city && (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <MapPin className="w-4 h-4 text-primary flex-shrink-0" />
+                    <span className="truncate">{profile.city}</span>
+                  </div>
+                )}
+                {profile.instagram && (
+                  <a
+                    href={`https://instagram.com/${profile.instagram}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 text-sm text-primary"
+                  >
+                    <Instagram className="w-4 h-4 flex-shrink-0" />
+                    <span className="truncate">@{profile.instagram}</span>
+                  </a>
+                )}
+              </div>
+            )}
 
-          <button
-            onClick={onEditProfile}
-            className="flex items-center gap-2 px-4 py-2 bg-card text-foreground rounded-lg border border-border"
-          >
-            <Settings className="w-4 h-4" />
-            Edit Profile
-          </button>
+            {profile.favoriteVerse && (
+              <div
+                className={
+                  profile.city || profile.instagram
+                    ? 'pt-3 border-t border-border'
+                    : ''
+                }
+              >
+                <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">
+                  Favorite Verse
+                </p>
+                <p className="text-sm text-foreground font-medium">
+                  {profile.favoriteVerse}
+                </p>
+              </div>
+            )}
+
+            <button
+              onClick={onEditProfile}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-lg active:opacity-80 transition-opacity"
+            >
+              <Settings className="w-4 h-4" />
+              Edit Profile
+            </button>
+          </div>
         </div>
       </div>
 

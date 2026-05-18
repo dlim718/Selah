@@ -24,7 +24,7 @@ export function LoginScreen({ onBack, onLogin }: LoginScreenProps) {
   };
 
   return (
-    <div className="h-full bg-background flex flex-col">
+    <div className="h-full app-bg flex flex-col">
       {/* Header */}
       <header className="px-4 py-3 flex items-center gap-3 border-b border-border">
         <button

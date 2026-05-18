@@ -1,4 +1,5 @@
-import { BookOpen, Apple } from 'lucide-react';
+import { Apple } from 'lucide-react';
+import { SelahLogo } from './SelahLogo';
 
 interface AuthScreenProps {
   onSignUp: () => void;
@@ -7,13 +8,9 @@ interface AuthScreenProps {
 
 export function AuthScreen({ onSignUp, onLogin }: AuthScreenProps) {
   return (
-    <div className="h-full bg-background flex flex-col p-6">
+    <div className="h-full app-bg flex flex-col p-6">
       <div className="flex-1 flex flex-col items-center justify-center">
-        <div className="w-20 h-20 bg-primary rounded-2xl flex items-center justify-center mb-4">
-          <BookOpen className="w-11 h-11 text-primary-foreground" />
-        </div>
-
-        <h1 className="text-3xl font-medium text-foreground mb-2">Welcome to Selah</h1>
+        <SelahLogo className="w-56 max-w-[70%] h-auto mb-4" />
         <p className="text-muted-foreground text-center mb-12 max-w-sm">
           Create an account or sign in to start your faith journey
         </p>

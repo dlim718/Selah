@@ -1,13 +1,14 @@
-import { Calendar, MapPin, Users, Clock } from 'lucide-react';
+import { Calendar, MapPin, Users, Clock, Plus } from 'lucide-react';
 import { BibleStudyEvent } from './CreateEvent';
 
 interface EventsTabProps {
   events: BibleStudyEvent[];
   attendingEventIds: string[];
   onViewEvent: (eventId: string) => void;
+  onCreateEvent: () => void;
 }
 
-export function EventsTab({ events, attendingEventIds, onViewEvent }: EventsTabProps) {
+export function EventsTab({ events, attendingEventIds, onViewEvent, onCreateEvent }: EventsTabProps) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -108,17 +109,33 @@ export function EventsTab({ events, attendingEventIds, onViewEvent }: EventsTabP
       {/* Upcoming Events */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-lg text-foreground">Upcoming Events</h2>
-          <span className="text-sm text-muted-foreground">{upcomingEvents.length}</span>
+          <h2 className="text-lg text-foreground">
+            Upcoming Events{' '}
+            <span className="text-muted-foreground">({upcomingEvents.length})</span>
+          </h2>
+          <button
+            onClick={onCreateEvent}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-sm active:opacity-80 transition-opacity"
+          >
+            <Plus className="w-4 h-4" />
+            New Event
+          </button>
         </div>
 
         {upcomingEvents.length === 0 ? (
           <div className="bg-card border border-border rounded-lg p-8 text-center">
             <Calendar className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
             <p className="text-foreground mb-1">No upcoming events</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground mb-4">
               Create an event to start gathering
             </p>
+            <button
+              onClick={onCreateEvent}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm active:opacity-80 transition-opacity"
+            >
+              <Plus className="w-4 h-4" />
+              Create Event
+            </button>
           </div>
         ) : (
           <div className="space-y-3">

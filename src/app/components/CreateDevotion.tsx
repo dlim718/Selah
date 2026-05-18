@@ -10,11 +10,11 @@ interface CreateDevotionProps {
 }
 
 const LOG_TYPES = [
-  { id: 'daily-devotion', label: 'Daily Devotion', icon: BookOpen, color: 'bg-primary' },
-  { id: 'quiet-time', label: 'Quiet Time', icon: Coffee, color: 'bg-chart-1' },
-  { id: 'sermon-notes', label: 'Sermon Notes', icon: Church, color: 'bg-chart-2' },
-  { id: 'bible-study', label: 'Bible Study', icon: Book, color: 'bg-chart-3' },
-  { id: 'prayer-time', label: 'Prayer Time', icon: Users, color: 'bg-chart-4' },
+  { id: 'daily-devotion', label: 'Daily Devotion', icon: BookOpen, color: '#7c3aed' },
+  { id: 'quiet-time', label: 'Quiet Time', icon: Coffee, color: '#f59e0b' },
+  { id: 'sermon-notes', label: 'Sermon Notes', icon: Church, color: '#0ea5e9' },
+  { id: 'bible-study', label: 'Bible Study', icon: Book, color: '#10b981' },
+  { id: 'prayer-time', label: 'Prayer Time', icon: Users, color: '#ec4899' },
 ] as const;
 
 export function CreateDevotion({ onClose, onSubmit }: CreateDevotionProps) {
@@ -95,8 +95,11 @@ export function CreateDevotion({ onClose, onSubmit }: CreateDevotionProps) {
                   onClick={() => handleSelectType(type.id as LogType)}
                   className="w-full flex items-center gap-4 p-4 bg-card border border-border rounded-lg hover:border-primary active:scale-98 transition-all"
                 >
-                  <div className={`w-12 h-12 ${type.color} bg-opacity-20 rounded-full flex items-center justify-center`}>
-                    <Icon className="w-6 h-6" style={{ color: `var(--color-${type.color.replace('bg-', '')})` }} />
+                  <div
+                    className="w-12 h-12 rounded-full flex items-center justify-center"
+                    style={{ backgroundColor: `${type.color}1f` }}
+                  >
+                    <Icon className="w-6 h-6" style={{ color: type.color }} />
                   </div>
                   <div className="flex-1 text-left">
                     <p className="font-medium text-card-foreground">{type.label}</p>

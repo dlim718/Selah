@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Home, Users, User, BookOpen, Flame, Calendar, Bell } from 'lucide-react';
+import { Home, Users, User, BookOpen, Calendar, Bell } from 'lucide-react';
 import { DevotionFeed } from './components/DevotionFeed';
 import { CreateDevotion } from './components/CreateDevotion';
 import { AccountabilityWidget } from './components/AccountabilityWidget';
@@ -18,6 +18,7 @@ import { SignUpScreen } from './components/SignUpScreen';
 import { LoginScreen } from './components/LoginScreen';
 import { ProfileSetupScreen } from './components/ProfileSetupScreen';
 import { Comment } from './components/CommentsView';
+import { SelahLogo } from './components/SelahLogo';
 import { Devotion } from './components/DevotionCard';
 import { Toaster, toast } from 'sonner';
 
@@ -581,6 +582,14 @@ export default function App() {
 
   const unreadNotifications = notifications.filter((n) => !n.read).length;
 
+  const greetingHour = new Date().getHours();
+  const greeting =
+    greetingHour < 12
+      ? 'Good morning'
+      : greetingHour < 18
+        ? 'Good afternoon'
+        : 'Good evening';
+
   const handleSignUp = (email: string, password: string) => {
     // Simulate account creation
     toast.success('Account created successfully!');
@@ -617,7 +626,7 @@ export default function App() {
   // Show onboarding flow if not authenticated
   if (!isAuthenticated || onboardingScreen !== 'complete') {
     return (
-      <div className="h-screen max-w-md mx-auto bg-background flex flex-col overflow-hidden">
+      <div className="h-screen max-w-md mx-auto app-bg flex flex-col overflow-hidden">
         <Toaster position="top-center" />
 
         {onboardingScreen === 'welcome' && (
@@ -653,16 +662,13 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen max-w-md mx-auto bg-background flex flex-col overflow-hidden relative">
+    <div className="h-screen max-w-md mx-auto app-bg flex flex-col overflow-hidden relative">
       <Toaster position="top-center" />
 
       {/* Mobile Header */}
       <header className="bg-card border-b border-border px-4 py-3 flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-            <BookOpen className="w-5 h-5 text-primary-foreground" />
-          </div>
-          <h1 className="text-xl text-foreground">Selah</h1>
+          <SelahLogo className="h-7 w-auto" />
         </div>
         <div className="flex items-center gap-3">
           <button
@@ -706,29 +712,24 @@ export default function App() {
             onAddComment={handleAddComment}
           />
         ) : activeTab === 'home' ? (
-          <div className="p-4 space-y-4">
-            {/* Quick Stats */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-gradient-to-br from-destructive/20 to-destructive/10 rounded-lg p-4 border border-destructive/30">
-                <div className="flex items-center gap-2 mb-1">
-                  <Flame className="w-5 h-5 text-destructive" />
-                  <span className="text-sm text-muted-foreground">Streak</span>
-                </div>
-                <p className="text-2xl font-medium text-foreground">7 days</p>
-              </div>
-              <div className="bg-gradient-to-br from-primary/20 to-primary/10 rounded-lg p-4 border border-primary/30">
-                <div className="flex items-center gap-2 mb-1">
-                  <Calendar className="w-5 h-5 text-primary" />
-                  <span className="text-sm text-muted-foreground">Best</span>
-                </div>
-                <p className="text-2xl font-medium text-foreground">21 days</p>
-              </div>
+          <div className="p-4 space-y-5">
+            {/* Greeting */}
+            <div>
+              <p className="text-sm text-muted-foreground">{greeting},</p>
+              <h1 className="text-2xl font-medium text-foreground">
+                {userProfile.name ? userProfile.name.split(' ')[0] : 'Welcome'}
+              </h1>
             </div>
 
-            {/* Daily Verse Card */}
-            <div className="bg-gradient-to-br from-primary/10 to-primary/5 rounded-lg p-4 border border-primary/20">
-              <p className="text-xs text-muted-foreground mb-2">VERSE OF THE DAY</p>
-              <p className="text-foreground italic mb-2">
+            {/* Verse of the Day */}
+            <div className="rounded-2xl bg-card border border-border p-4">
+              <div className="flex items-center gap-1.5 mb-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-primary" />
+                <p className="text-[11px] uppercase tracking-[0.15em] text-primary">
+                  Verse of the Day
+                </p>
+              </div>
+              <p className="text-sm text-foreground italic leading-relaxed mb-1.5">
                 "For I know the plans I have for you, declares the LORD, plans for welfare and not for evil, to give you a future and a hope."
               </p>
               <p className="text-xs text-muted-foreground">— Jeremiah 29:11</p>
@@ -736,36 +737,32 @@ export default function App() {
 
             {/* Feed */}
             <div>
-              <h2 className="text-lg mb-3 text-foreground">Community Feed</h2>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-lg text-foreground">Community Feed</h2>
+                <span className="text-xs text-muted-foreground">
+                  {devotions.length} reflections
+                </span>
+              </div>
               <DevotionFeed devotions={devotions} onOpenPost={handleOpenPost} />
             </div>
           </div>
         ) : activeTab === 'community' ? (
-          <CommunityTab onViewProfile={handleViewProfile} />
+          <CommunityTab
+            onViewProfile={handleViewProfile}
+            friends={friends}
+            onToggleFriend={handleToggleFriend}
+          />
         ) : activeTab === 'events' ? (
           <EventsTab
             events={events}
             attendingEventIds={attendingEventIds}
             onViewEvent={handleViewEvent}
+            onCreateEvent={() => setShowCreateEvent(true)}
           />
         ) : (
           <ProfileTab profile={userProfile} onEditProfile={() => setShowEditProfile(true)} />
         )}
       </main>
-
-      {/* Floating Action Button */}
-      <button
-        onClick={() => {
-          if (activeTab === 'events') {
-            setShowCreateEvent(true);
-          } else {
-            setShowCreateDevotion(true);
-          }
-        }}
-        className="absolute bottom-24 right-6 w-16 h-16 bg-primary text-primary-foreground rounded-full shadow-2xl flex items-center justify-center active:scale-95 transition-transform z-30 border-4 border-background"
-      >
-        <Plus className="w-7 h-7" />
-      </button>
 
       {/* Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-card border-t border-border flex-shrink-0 z-40">
@@ -797,6 +794,23 @@ export default function App() {
           >
             <Users className="w-6 h-6" />
             <span className="text-xs">Community</span>
+          </button>
+          <button
+            onClick={() => setShowCreateDevotion(true)}
+            className="flex items-center justify-center"
+            aria-label="Log a devotion"
+          >
+            <div className="w-11 h-11 bg-primary text-primary-foreground rounded-full shadow-lg flex items-center justify-center active:scale-95 transition-transform">
+              <svg
+                viewBox="0 0 24 24"
+                className="w-5 h-5"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <rect x="10.25" y="2" width="3.5" height="20" rx="0.75" />
+                <rect x="6" y="6.5" width="12" height="3.5" rx="0.75" />
+              </svg>
+            </div>
           </button>
           <button
             onClick={() => {

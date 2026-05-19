@@ -4,9 +4,10 @@ import { SelahLogo } from './SelahLogo';
 interface AuthScreenProps {
   onSignUp: () => void;
   onLogin: () => void;
+  onSocialAuth: (provider: 'google' | 'apple') => void;
 }
 
-export function AuthScreen({ onSignUp, onLogin }: AuthScreenProps) {
+export function AuthScreen({ onSignUp, onLogin, onSocialAuth }: AuthScreenProps) {
   return (
     <div className="h-full app-bg flex flex-col p-6">
       <div className="flex-1 flex flex-col items-center justify-center">
@@ -17,12 +18,18 @@ export function AuthScreen({ onSignUp, onLogin }: AuthScreenProps) {
 
         <div className="w-full max-w-sm space-y-3">
           {/* Social Login Options */}
-          <button className="w-full px-6 py-4 bg-card border-2 border-border text-foreground rounded-xl font-medium flex items-center justify-center gap-3 active:opacity-80 transition-opacity">
+          <button
+            onClick={() => onSocialAuth('apple')}
+            className="w-full px-6 py-4 bg-card border-2 border-border text-foreground rounded-xl font-medium flex items-center justify-center gap-3 active:opacity-80 transition-opacity"
+          >
             <Apple className="w-6 h-6" />
             Continue with Apple
           </button>
 
-          <button className="w-full px-6 py-4 bg-card border-2 border-border text-foreground rounded-xl font-medium flex items-center justify-center gap-3 active:opacity-80 transition-opacity">
+          <button
+            onClick={() => onSocialAuth('google')}
+            className="w-full px-6 py-4 bg-card border-2 border-border text-foreground rounded-xl font-medium flex items-center justify-center gap-3 active:opacity-80 transition-opacity"
+          >
             <svg className="w-6 h-6" viewBox="0 0 24 24">
               <path
                 fill="#4285F4"

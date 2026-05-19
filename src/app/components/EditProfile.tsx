@@ -1,11 +1,13 @@
-import { X, Camera, Save } from 'lucide-react';
-import { useState } from 'react';
+import { X, Camera, Save, LogOut } from 'lucide-react';
+import { useState, useRef } from 'react';
 import { toast } from 'sonner';
 
 export interface UserProfile {
   name: string;
   username: string;
   avatar: string;
+  /** Optional uploaded profile photo as a data URL. Falls back to initials. */
+  photo?: string;
   city: string;
   instagram: string;
   favoriteVerse: string;
@@ -17,17 +19,33 @@ interface EditProfileProps {
   profile: UserProfile;
   onClose: () => void;
   onSave: (profile: UserProfile) => void;
+  onSignOut: () => void;
 }
 
-export function EditProfile({ profile, onClose, onSave }: EditProfileProps) {
+export function EditProfile({ profile, onClose, onSave, onSignOut }: EditProfileProps) {
   const [name, setName] = useState(profile.name);
   const [username, setUsername] = useState(profile.username);
   const [avatar, setAvatar] = useState(profile.avatar);
+  const [photo, setPhoto] = useState(profile.photo || '');
   const [city, setCity] = useState(profile.city);
   const [instagram, setInstagram] = useState(profile.instagram);
   const [favoriteVerse, setFavoriteVerse] = useState(profile.favoriteVerse);
   const [bio, setBio] = useState(profile.bio);
   const [isPrivate, setIsPrivate] = useState(profile.isPrivate);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please choose an image file');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setPhoto(reader.result as string);
+    reader.readAsDataURL(file);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,6 +64,7 @@ export function EditProfile({ profile, onClose, onSave }: EditProfileProps) {
       name: name.trim(),
       username: username.trim(),
       avatar: avatar.trim() || 'ME',
+      photo: photo || undefined,
       city: city.trim(),
       instagram: instagram.trim(),
       favoriteVerse: favoriteVerse.trim(),
@@ -61,6 +80,7 @@ export function EditProfile({ profile, onClose, onSave }: EditProfileProps) {
     const newAvatar = prompt('Enter your initials (2-3 letters):');
     if (newAvatar && newAvatar.trim()) {
       setAvatar(newAvatar.trim().toUpperCase().slice(0, 3));
+      setPhoto('');
     }
   };
 
@@ -81,18 +101,58 @@ export function EditProfile({ profile, onClose, onSave }: EditProfileProps) {
           {/* Avatar */}
           <div className="flex flex-col items-center py-4">
             <div className="relative">
-              <div className="w-24 h-24 rounded-full bg-primary/20 flex items-center justify-center text-3xl text-primary border-4 border-card">
-                {avatar || 'ME'}
-              </div>
+              {photo ? (
+                <img
+                  src={photo}
+                  alt="Profile"
+                  className="w-24 h-24 rounded-full object-cover border-4 border-card"
+                />
+              ) : (
+                <div className="w-24 h-24 rounded-full bg-primary/20 flex items-center justify-center text-3xl text-primary border-4 border-card">
+                  {avatar || 'ME'}
+                </div>
+              )}
               <button
                 type="button"
-                onClick={handleChangeAvatar}
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Upload profile photo"
                 className="absolute bottom-0 right-0 w-8 h-8 bg-primary text-primary-foreground rounded-full flex items-center justify-center shadow-lg"
               >
                 <Camera className="w-4 h-4" />
               </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoSelect}
+                className="hidden"
+              />
             </div>
-            <p className="text-xs text-muted-foreground mt-2">Tap to change initials</p>
+            <div className="flex items-center gap-4 mt-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="text-xs text-primary"
+              >
+                {photo ? 'Change photo' : 'Upload photo'}
+              </button>
+              <button
+                type="button"
+                onClick={handleChangeAvatar}
+                className="text-xs text-muted-foreground"
+              >
+                Use initials
+              </button>
+              {photo && (
+                <button
+                  type="button"
+                  onClick={() => setPhoto('')}
+                  className="text-xs text-muted-foreground"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Name */}
@@ -232,6 +292,17 @@ export function EditProfile({ profile, onClose, onSave }: EditProfileProps) {
             >
               <Save className="w-4 h-4" />
               Save
+            </button>
+          </div>
+
+          <div className="border-t border-border pt-4">
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 text-destructive rounded-lg active:opacity-70 transition-opacity"
+            >
+              <LogOut className="w-4 h-4" />
+              Sign Out
             </button>
           </div>
         </form>

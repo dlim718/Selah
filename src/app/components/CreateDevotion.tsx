@@ -1,39 +1,68 @@
-import { X, Send, BookOpen, Coffee, Church, Users, Calendar, Tag, Book } from 'lucide-react';
-import { useState } from 'react';
+import { X, Send, Calendar, Tag, FileText, ImagePlus, MapPin } from 'lucide-react';
+import { useState, useRef } from 'react';
 import { toast } from 'sonner';
+import { LOG_TYPES, LogType } from './logTypes';
+import { normalizeScripture } from './bibleBooks';
 
-export type LogType = 'daily-devotion' | 'quiet-time' | 'sermon-notes' | 'bible-study' | 'prayer-time';
+export type { LogType };
 
 interface CreateDevotionProps {
   onClose: () => void;
-  onSubmit: (devotion: { scripture: string; reflection: string }) => void;
+  onSubmit: (devotion: {
+    scripture: string;
+    reflection: string;
+    logType: LogType;
+    date: string;
+    location?: string;
+    resources?: string;
+    taggedFriends?: { id: string; name: string }[];
+    photos?: string[];
+  }) => void;
 }
 
-const LOG_TYPES = [
-  { id: 'daily-devotion', label: 'Daily Devotion', icon: BookOpen, color: '#7c3aed' },
-  { id: 'quiet-time', label: 'Quiet Time', icon: Coffee, color: '#f59e0b' },
-  { id: 'sermon-notes', label: 'Sermon Notes', icon: Church, color: '#0ea5e9' },
-  { id: 'bible-study', label: 'Bible Study', icon: Book, color: '#10b981' },
-  { id: 'prayer-time', label: 'Prayer Time', icon: Users, color: '#ec4899' },
-] as const;
+const MAX_PHOTOS = 4;
 
 export function CreateDevotion({ onClose, onSubmit }: CreateDevotionProps) {
   const [step, setStep] = useState<'type' | 'details'>('type');
-  const [logType, setLogType] = useState<LogType>('daily-devotion');
+  const [logType, setLogType] = useState<LogType>('quiet-time');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [scripture, setScripture] = useState('');
+  const [location, setLocation] = useState('');
   const [reflection, setReflection] = useState('');
   const [resources, setResources] = useState('');
   const [taggedFriends, setTaggedFriends] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<string[]>([]);
   const [isPrivate, setIsPrivate] = useState(false);
   const [showFriendSelector, setShowFriendSelector] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    Array.from(files).forEach((file) => {
+      if (!file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        setPhotos((prev) =>
+          prev.length >= MAX_PHOTOS ? prev : [...prev, reader.result as string]
+        );
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  };
+
+  const removePhoto = (index: number) => {
+    setPhotos((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // ids match the profile directory so tagged names link to real profiles
   const friends = [
-    { id: '1', name: 'John Martinez', avatar: 'JM' },
-    { id: '2', name: 'Lisa Kim', avatar: 'LK' },
-    { id: '3', name: 'David Roberts', avatar: 'DR' },
-    { id: '4', name: 'Grace Sanders', avatar: 'GS' },
-    { id: '5', name: 'Mark Thompson', avatar: 'MT' },
+    { id: 'u5', name: 'John Martinez', avatar: 'JM' },
+    { id: 'u6', name: 'Lisa Kim', avatar: 'LK' },
+    { id: 'u7', name: 'David Roberts', avatar: 'DR' },
+    { id: 'u8', name: 'Grace Sanders', avatar: 'GS' },
+    { id: 'u9', name: 'Mark Thompson', avatar: 'MT' },
   ];
 
   const handleSelectType = (type: LogType) => {
@@ -55,7 +84,26 @@ export function CreateDevotion({ onClose, onSubmit }: CreateDevotionProps) {
       toast.error('Please fill in scripture and notes');
       return;
     }
-    onSubmit({ scripture: scripture.trim(), reflection: reflection.trim() });
+    const ref = normalizeScripture(scripture);
+    if (!ref.ok) {
+      toast.error(ref.message);
+      return;
+    }
+    setScripture(ref.value);
+    const tagged = taggedFriends
+      .map((id) => friends.find((f) => f.id === id))
+      .filter((f): f is (typeof friends)[number] => Boolean(f))
+      .map((f) => ({ id: f.id, name: f.name }));
+    onSubmit({
+      scripture: ref.value,
+      reflection: reflection.trim(),
+      logType,
+      date,
+      location: location.trim() || undefined,
+      resources: resources.trim() || undefined,
+      taggedFriends: tagged.length > 0 ? tagged : undefined,
+      photos: photos.length > 0 ? photos : undefined,
+    });
     toast.success(`${LOG_TYPES.find(t => t.id === logType)?.label} logged!`);
     onClose();
   };
@@ -141,9 +189,36 @@ export function CreateDevotion({ onClose, onSubmit }: CreateDevotionProps) {
             </div>
 
             <div>
-              <label htmlFor="reflection" className="block mb-2 text-card-foreground text-sm">
-                Notes & Reflection
+              <label htmlFor="location" className="block mb-2 text-card-foreground text-sm">
+                Location (Optional)
               </label>
+              <div className="relative">
+                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground pointer-events-none" />
+                <input
+                  id="location"
+                  type="text"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="e.g., Home, Grace Community Church"
+                  className="w-full pl-11 pr-4 py-3 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-base"
+                />
+              </div>
+            </div>
+
+            {/* Notes — the main content of the log */}
+            <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
+              <div className="flex items-center gap-2 mb-1">
+                <FileText className="w-4 h-4 text-primary" />
+                <label
+                  htmlFor="reflection"
+                  className="text-card-foreground text-sm font-medium"
+                >
+                  {logType === 'sermon-notes' ? 'Sermon Notes' : 'Notes & Reflection'}
+                </label>
+              </div>
+              <p className="text-xs text-muted-foreground mb-3">
+                Capture what stood out and what God revealed to you.
+              </p>
               <textarea
                 id="reflection"
                 value={reflection}
@@ -166,6 +241,52 @@ export function CreateDevotion({ onClose, onSubmit }: CreateDevotionProps) {
                 placeholder="e.g., Jesus Calling, Bible Project video"
                 className="w-full px-4 py-3 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-base"
               />
+            </div>
+
+            <div>
+              <label className="block mb-2 text-card-foreground text-sm">
+                Photos (Optional)
+              </label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handlePhotoSelect}
+                className="hidden"
+              />
+              <div className="flex flex-wrap gap-2">
+                {photos.map((src, i) => (
+                  <div
+                    key={i}
+                    className="relative w-20 h-20 rounded-lg overflow-hidden border border-border"
+                  >
+                    <img
+                      src={src}
+                      alt={`Attachment ${i + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(i)}
+                      aria-label="Remove photo"
+                      className="absolute top-1 right-1 w-5 h-5 bg-black/60 text-white rounded-full flex items-center justify-center"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+                {photos.length < MAX_PHOTOS && (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-20 h-20 rounded-lg border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 text-muted-foreground active:text-foreground transition-colors"
+                  >
+                    <ImagePlus className="w-5 h-5" />
+                    <span className="text-[10px]">Add</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <div>

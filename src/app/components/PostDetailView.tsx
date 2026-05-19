@@ -1,21 +1,36 @@
-import { ArrowLeft, Heart, MessageCircle, Share2, BookOpen, Send } from 'lucide-react';
+import { ArrowLeft, Heart, MessageCircle, Share2, BookOpen, Send, Users, Trash2, MapPin, Link2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Devotion } from './DevotionCard';
+import { Devotion, formatPostDate } from './DevotionCard';
 import { Comment } from './CommentsView';
+import { getLogType } from './logTypes';
 
 interface PostDetailViewProps {
   devotion: Devotion;
   comments: Comment[];
   onBack: () => void;
   onAddComment: (text: string) => void;
+  onDeleteComment?: (commentId: string) => void;
+  onViewProfile?: (userId: string) => void;
+  currentUserPhoto?: string;
 }
 
-export function PostDetailView({ devotion, comments, onBack, onAddComment }: PostDetailViewProps) {
+export function PostDetailView({
+  devotion,
+  comments,
+  onBack,
+  onAddComment,
+  onDeleteComment,
+  onViewProfile,
+  currentUserPhoto,
+}: PostDetailViewProps) {
   const [isLiked, setIsLiked] = useState(devotion.isLiked || false);
   const [likes, setLikes] = useState(devotion.likes);
   const [newComment, setNewComment] = useState('');
   const [localComments, setLocalComments] = useState(comments);
+
+  const logType = getLogType(devotion.logType);
+  const LogTypeIcon = logType.icon;
 
   const handleLike = () => {
     if (isLiked) {
@@ -37,6 +52,7 @@ export function PostDetailView({ devotion, comments, onBack, onAddComment }: Pos
       id: Date.now().toString(),
       author: 'You',
       authorAvatar: 'ME',
+      authorPhoto: currentUserPhoto,
       text: newComment.trim(),
       timestamp: 'Just now',
       likes: 0,
@@ -47,6 +63,13 @@ export function PostDetailView({ devotion, comments, onBack, onAddComment }: Pos
     onAddComment(newComment.trim());
     setNewComment('');
     toast.success('Comment added!');
+  };
+
+  const handleDeleteComment = (commentId: string) => {
+    if (!window.confirm('Delete this comment?')) return;
+    setLocalComments(localComments.filter((c) => c.id !== commentId));
+    onDeleteComment?.(commentId);
+    toast.success('Comment deleted');
   };
 
   const toggleCommentLike = (commentId: string) => {
@@ -82,13 +105,35 @@ export function PostDetailView({ devotion, comments, onBack, onAddComment }: Pos
         {/* Post Card */}
         <div className="bg-card border-b-8 border-muted p-4">
           <div className="flex items-center gap-2 mb-3">
-            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-sm text-primary">
-              {devotion.authorAvatar}
-            </div>
+            {devotion.authorPhoto ? (
+              <img
+                src={devotion.authorPhoto}
+                alt={devotion.author}
+                className="w-10 h-10 rounded-full object-cover"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-sm text-primary">
+                {devotion.authorAvatar}
+              </div>
+            )}
             <div className="flex-1 min-w-0">
               <p className="font-medium text-card-foreground">{devotion.author}</p>
-              <p className="text-xs text-muted-foreground">{devotion.timestamp}</p>
+              <p className="text-xs text-muted-foreground">
+                {formatPostDate(devotion.date)
+                  ? `${formatPostDate(devotion.date)} · ${devotion.timestamp}`
+                  : devotion.timestamp}
+              </p>
             </div>
+          </div>
+
+          <div className="mb-3">
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium"
+              style={{ color: logType.color, backgroundColor: `${logType.color}1f` }}
+            >
+              <LogTypeIcon className="w-3.5 h-3.5" />
+              {logType.label}
+            </span>
           </div>
 
           <div className="mb-3 p-3 bg-secondary/50 rounded-md border-l-4 border-primary">
@@ -98,9 +143,57 @@ export function PostDetailView({ devotion, comments, onBack, onAddComment }: Pos
             </div>
           </div>
 
+          {devotion.taggedFriends && devotion.taggedFriends.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 mb-3 text-sm text-muted-foreground">
+              <Users className="w-4 h-4 flex-shrink-0" />
+              <span>with</span>
+              {devotion.taggedFriends.map((f, i) => (
+                <span key={f.id}>
+                  <button
+                    onClick={() => onViewProfile?.(f.id)}
+                    className="text-primary font-medium active:opacity-70"
+                  >
+                    {f.name}
+                  </button>
+                  {i < devotion.taggedFriends!.length - 1 && <span>,</span>}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {devotion.location && (
+            <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground">
+              <MapPin className="w-4 h-4 text-primary flex-shrink-0" />
+              <span>{devotion.location}</span>
+            </div>
+          )}
+
           <p className="text-base text-card-foreground leading-relaxed mb-4">
             {devotion.reflection}
           </p>
+
+          {devotion.resources && (
+            <div className="flex items-start gap-2 mb-4 text-sm text-muted-foreground">
+              <Link2 className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
+              <span>
+                <span className="text-card-foreground font-medium">Resources: </span>
+                {devotion.resources}
+              </span>
+            </div>
+          )}
+
+          {devotion.photos && devotion.photos.length > 0 && (
+            <div className="space-y-2 mb-4">
+              {devotion.photos.map((src, i) => (
+                <img
+                  key={i}
+                  src={src}
+                  alt={`Attachment ${i + 1}`}
+                  className="w-full rounded-lg border border-border"
+                />
+              ))}
+            </div>
+          )}
 
           <div className="flex items-center gap-4 pt-3 border-t border-border">
             <button
@@ -142,9 +235,17 @@ export function PostDetailView({ devotion, comments, onBack, onAddComment }: Pos
             <div className="space-y-4 pb-4">
               {localComments.map((comment) => (
                 <div key={comment.id} className="flex gap-3">
-                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs text-primary flex-shrink-0">
-                    {comment.authorAvatar}
-                  </div>
+                  {comment.authorPhoto ? (
+                    <img
+                      src={comment.authorPhoto}
+                      alt={comment.author}
+                      className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs text-primary flex-shrink-0">
+                      {comment.authorAvatar}
+                    </div>
+                  )}
                   <div className="flex-1 min-w-0">
                     <div className="bg-secondary/50 rounded-lg p-3">
                       <p className="text-sm font-medium text-card-foreground mb-1">
@@ -167,6 +268,15 @@ export function PostDetailView({ devotion, comments, onBack, onAddComment }: Pos
                         {comment.likes > 0 && <span>{comment.likes}</span>}
                       </button>
                       <span className="text-xs text-muted-foreground">{comment.timestamp}</span>
+                      {comment.author === 'You' && (
+                        <button
+                          onClick={() => handleDeleteComment(comment.id)}
+                          aria-label="Delete comment"
+                          className="ml-auto flex items-center gap-1 text-xs text-muted-foreground active:text-destructive transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -184,9 +294,17 @@ export function PostDetailView({ devotion, comments, onBack, onAddComment }: Pos
         onSubmit={handleSubmit}
         className="border-t border-border p-4 flex gap-3 flex-shrink-0 bg-card"
       >
-        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs text-primary flex-shrink-0">
-          ME
-        </div>
+        {currentUserPhoto ? (
+          <img
+            src={currentUserPhoto}
+            alt="You"
+            className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+          />
+        ) : (
+          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs text-primary flex-shrink-0">
+            ME
+          </div>
+        )}
         <input
           type="text"
           value={newComment}

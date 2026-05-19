@@ -391,7 +391,9 @@ export default function App() {
       author: 'Sarah Johnson',
       authorAvatar: 'SJ',
       scripture: 'Philippians 4:13',
+      logType: 'daily-devotion',
       reflection: 'Today reminded me that I can do all things through Christ who strengthens me. When I face challenges at work or in my personal life, I need to remember that His strength is made perfect in my weakness. This verse has become my daily anchor.',
+      date: '2026-05-18',
       timestamp: '2 hours ago',
       likes: 24,
       comments: 5,
@@ -402,7 +404,9 @@ export default function App() {
       author: 'Michael Chen',
       authorAvatar: 'MC',
       scripture: 'Psalm 46:10',
+      logType: 'quiet-time',
       reflection: 'In the midst of a busy season, God reminded me to "Be still and know that I am God." Sometimes the most spiritual thing we can do is rest and trust. I\'ve been practicing this by starting my mornings in silence before diving into the day.',
+      date: '2026-05-18',
       timestamp: '5 hours ago',
       likes: 31,
       comments: 8,
@@ -413,7 +417,9 @@ export default function App() {
       author: 'Emma Davis',
       authorAvatar: 'ED',
       scripture: 'Proverbs 3:5-6',
+      logType: 'bible-study',
       reflection: 'Trust in the LORD with all your heart. This passage spoke to me during a major life decision. Instead of leaning on my own understanding, I\'m learning to acknowledge Him in all my ways. Peace has replaced anxiety as I surrender control.',
+      date: '2026-05-17',
       timestamp: '1 day ago',
       likes: 42,
       comments: 12,
@@ -421,13 +427,29 @@ export default function App() {
     },
   ]);
 
-  const handleCreateDevotion = (newDevotion: { scripture: string; reflection: string }) => {
+  const handleCreateDevotion = (newDevotion: {
+    scripture: string;
+    reflection: string;
+    logType: Devotion['logType'];
+    date: string;
+    location?: string;
+    resources?: string;
+    taggedFriends?: { id: string; name: string }[];
+    photos?: string[];
+  }) => {
     const devotion: Devotion = {
       id: Date.now().toString(),
       author: userProfile.name,
       authorAvatar: userProfile.avatar,
+      authorPhoto: userProfile.photo,
       scripture: newDevotion.scripture,
+      logType: newDevotion.logType,
+      date: newDevotion.date,
+      location: newDevotion.location,
+      resources: newDevotion.resources,
       reflection: newDevotion.reflection,
+      taggedFriends: newDevotion.taggedFriends,
+      photos: newDevotion.photos,
       timestamp: 'Just now',
       likes: 0,
       comments: 0,
@@ -440,6 +462,17 @@ export default function App() {
     setSelectedPostId(devotionId);
   };
 
+  const handleDeleteDevotion = (devotionId: string) => {
+    setDevotions((prev) => prev.filter((d) => d.id !== devotionId));
+    setDevotionComments((prev) => {
+      const next = { ...prev };
+      delete next[devotionId];
+      return next;
+    });
+    setSelectedPostId((prev) => (prev === devotionId ? null : prev));
+    toast.success('Devotion deleted');
+  };
+
   const handleAddComment = (text: string) => {
     if (!selectedPostId) return;
 
@@ -448,6 +481,7 @@ export default function App() {
       id: Date.now().toString(),
       author: 'You',
       authorAvatar: 'ME',
+      authorPhoto: userProfile.photo,
       text: text,
       timestamp: 'Just now',
       likes: 0,
@@ -466,6 +500,25 @@ export default function App() {
     );
   };
 
+  const handleDeleteComment = (commentId: string) => {
+    if (!selectedPostId) return;
+    const currentComments = devotionComments[selectedPostId] || [];
+    if (!currentComments.some((c) => c.id === commentId)) return;
+
+    setDevotionComments({
+      ...devotionComments,
+      [selectedPostId]: currentComments.filter((c) => c.id !== commentId),
+    });
+
+    setDevotions(
+      devotions.map((d) =>
+        d.id === selectedPostId
+          ? { ...d, comments: Math.max(0, d.comments - 1) }
+          : d
+      )
+    );
+  };
+
   const selectedDevotion = devotions.find((d) => d.id === selectedPostId);
   const currentComments = selectedPostId ? devotionComments[selectedPostId] || [] : [];
 
@@ -475,7 +528,12 @@ export default function App() {
     setDevotions(
       devotions.map((d) =>
         d.author === 'You' || d.authorAvatar === userProfile.avatar
-          ? { ...d, author: profile.name, authorAvatar: profile.avatar }
+          ? {
+              ...d,
+              author: profile.name,
+              authorAvatar: profile.avatar,
+              authorPhoto: profile.photo,
+            }
           : d
       )
     );
@@ -610,6 +668,33 @@ export default function App() {
     setOnboardingScreen('complete');
   };
 
+  const handleSocialAuth = (provider: 'google' | 'apple') => {
+    const label = provider === 'google' ? 'Google' : 'Apple';
+    // Simulated OAuth: returning users (stored profile) sign straight in,
+    // new users continue to profile setup.
+    const existingProfile = localStorage.getItem('selah_profile');
+    if (existingProfile) {
+      setUserProfile(JSON.parse(existingProfile));
+      setIsAuthenticated(true);
+      localStorage.setItem('selah_authenticated', 'true');
+      toast.success(`Welcome back! Signed in with ${label}`);
+      setOnboardingScreen('complete');
+    } else {
+      toast.success(`Connected with ${label}`);
+      setOnboardingScreen('profile-setup');
+    }
+  };
+
+  const handleSignOut = () => {
+    // Clear the session but keep the saved profile so signing back in
+    // (email or social) restores the account.
+    localStorage.removeItem('selah_authenticated');
+    setShowEditProfile(false);
+    setIsAuthenticated(false);
+    setOnboardingScreen('welcome');
+    toast.success('Signed out');
+  };
+
   const handleCompleteProfileSetup = (profile: Omit<UserProfile, 'isPrivate'>) => {
     const fullProfile: UserProfile = {
       ...profile,
@@ -637,6 +722,7 @@ export default function App() {
           <AuthScreen
             onSignUp={() => setOnboardingScreen('signup')}
             onLogin={() => setOnboardingScreen('login')}
+            onSocialAuth={handleSocialAuth}
           />
         )}
 
@@ -710,6 +796,9 @@ export default function App() {
             comments={currentComments}
             onBack={() => setSelectedPostId(null)}
             onAddComment={handleAddComment}
+            onDeleteComment={handleDeleteComment}
+            onViewProfile={handleViewProfile}
+            currentUserPhoto={userProfile.photo}
           />
         ) : activeTab === 'home' ? (
           <div className="p-4 space-y-5">
@@ -737,13 +826,14 @@ export default function App() {
 
             {/* Feed */}
             <div>
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-lg text-foreground">Community Feed</h2>
-                <span className="text-xs text-muted-foreground">
-                  {devotions.length} reflections
-                </span>
-              </div>
-              <DevotionFeed devotions={devotions} onOpenPost={handleOpenPost} />
+              <h2 className="text-lg text-foreground mb-3">Community Feed</h2>
+              <DevotionFeed
+                devotions={devotions}
+                onOpenPost={handleOpenPost}
+                currentUserName={userProfile.name}
+                onDeletePost={handleDeleteDevotion}
+                onViewProfile={handleViewProfile}
+              />
             </div>
           </div>
         ) : activeTab === 'community' ? (
@@ -760,7 +850,14 @@ export default function App() {
             onCreateEvent={() => setShowCreateEvent(true)}
           />
         ) : (
-          <ProfileTab profile={userProfile} onEditProfile={() => setShowEditProfile(true)} />
+          <ProfileTab
+            profile={userProfile}
+            onEditProfile={() => setShowEditProfile(true)}
+            devotions={devotions.filter((d) => d.author === userProfile.name)}
+            onOpenPost={handleOpenPost}
+            onDeletePost={handleDeleteDevotion}
+            onViewProfile={handleViewProfile}
+          />
         )}
       </main>
 
@@ -857,6 +954,7 @@ export default function App() {
           profile={userProfile}
           onClose={() => setShowEditProfile(false)}
           onSave={handleSaveProfile}
+          onSignOut={handleSignOut}
         />
       )}
 

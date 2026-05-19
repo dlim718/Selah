@@ -6,6 +6,7 @@ export interface Comment {
   id: string;
   author: string;
   authorAvatar: string;
+  authorPhoto?: string;
   text: string;
   timestamp: string;
   likes: number;

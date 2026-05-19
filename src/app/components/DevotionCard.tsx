@@ -1,26 +1,65 @@
-import { Heart, MessageCircle, BookOpen } from 'lucide-react';
+import { Heart, MessageCircle, BookOpen, Trash2, Users, MapPin, Link2 } from 'lucide-react';
 import { useState } from 'react';
+import { getLogType, LogType } from './logTypes';
+
+/**
+ * Format an ISO date (yyyy-mm-dd) as "May 18, 2026".
+ * Parses the parts manually so the day doesn't shift across time zones.
+ */
+export function formatPostDate(iso?: string): string | null {
+  if (!iso) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
 
 export interface Devotion {
   id: string;
   author: string;
   authorAvatar: string;
+  authorPhoto?: string;
   scripture: string;
   reflection: string;
+  /** ISO date (yyyy-mm-dd) the log is for. */
+  date?: string;
   timestamp: string;
   likes: number;
   comments: number;
   isLiked?: boolean;
+  logType?: LogType;
+  location?: string;
+  resources?: string;
+  taggedFriends?: { id: string; name: string }[];
+  photos?: string[];
 }
 
 interface DevotionCardProps {
   devotion: Devotion;
   onOpenPost: (devotionId: string) => void;
+  /** Name of the signed-in user; enables delete on their own posts. */
+  currentUserName?: string;
+  onDelete?: (devotionId: string) => void;
+  onViewProfile?: (userId: string) => void;
 }
 
-export function DevotionCard({ devotion, onOpenPost }: DevotionCardProps) {
+export function DevotionCard({
+  devotion,
+  onOpenPost,
+  currentUserName,
+  onDelete,
+  onViewProfile,
+}: DevotionCardProps) {
   const [isLiked, setIsLiked] = useState(devotion.isLiked || false);
   const [likes, setLikes] = useState(devotion.likes);
+
+  const canDelete = !!onDelete && !!currentUserName && devotion.author === currentUserName;
+
+  const logType = getLogType(devotion.logType);
+  const LogTypeIcon = logType.icon;
 
   const handleLike = () => {
     if (isLiked) {
@@ -37,13 +76,49 @@ export function DevotionCard({ devotion, onOpenPost }: DevotionCardProps) {
       className="py-4 cursor-pointer active:opacity-60 transition-opacity"
     >
       <div className="flex items-center gap-3 mb-2.5">
-        <div className="w-9 h-9 rounded-full bg-primary/10 ring-1 ring-primary/25 flex items-center justify-center text-sm font-medium text-primary flex-shrink-0">
-          {devotion.authorAvatar}
-        </div>
+        {devotion.authorPhoto ? (
+          <img
+            src={devotion.authorPhoto}
+            alt={devotion.author}
+            className="w-9 h-9 rounded-full object-cover ring-1 ring-primary/25 flex-shrink-0"
+          />
+        ) : (
+          <div className="w-9 h-9 rounded-full bg-primary/10 ring-1 ring-primary/25 flex items-center justify-center text-sm font-medium text-primary flex-shrink-0">
+            {devotion.authorAvatar}
+          </div>
+        )}
         <div className="flex-1 min-w-0">
           <p className="font-medium text-foreground text-sm truncate">{devotion.author}</p>
-          <p className="text-xs text-muted-foreground">{devotion.timestamp}</p>
+          <p className="text-xs text-muted-foreground">
+            {formatPostDate(devotion.date)
+              ? `${formatPostDate(devotion.date)} · ${devotion.timestamp}`
+              : devotion.timestamp}
+          </p>
         </div>
+        {canDelete && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              if (window.confirm('Delete this devotion? This cannot be undone.')) {
+                onDelete!(devotion.id);
+              }
+            }}
+            aria-label="Delete devotion"
+            className="flex-shrink-0 p-1.5 -mr-1.5 rounded-lg text-muted-foreground active:text-destructive transition-colors"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      <div className="mb-2">
+        <span
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
+          style={{ color: logType.color, backgroundColor: `${logType.color}1f` }}
+        >
+          <LogTypeIcon className="w-3 h-3" />
+          {logType.label}
+        </span>
       </div>
 
       <div className="flex items-center gap-1.5 mb-1.5">
@@ -51,9 +126,66 @@ export function DevotionCard({ devotion, onOpenPost }: DevotionCardProps) {
         <p className="text-sm font-medium text-primary truncate">{devotion.scripture}</p>
       </div>
 
+      {devotion.taggedFriends && devotion.taggedFriends.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-1 mb-2 text-xs text-muted-foreground">
+          <Users className="w-3.5 h-3.5 flex-shrink-0" />
+          <span>with</span>
+          {devotion.taggedFriends.map((f, i) => (
+            <span key={f.id}>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onViewProfile?.(f.id);
+                }}
+                className="text-primary font-medium active:opacity-70"
+              >
+                {f.name}
+              </button>
+              {i < devotion.taggedFriends!.length - 1 && <span>,</span>}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {devotion.location && (
+        <div className="flex items-center gap-1.5 mb-2 text-xs text-muted-foreground">
+          <MapPin className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+          <span className="truncate">{devotion.location}</span>
+        </div>
+      )}
+
       <p className="text-sm text-foreground/90 leading-relaxed mb-3 line-clamp-3">
         {devotion.reflection}
       </p>
+
+      {devotion.resources && (
+        <div className="flex items-start gap-1.5 mb-3 text-xs text-muted-foreground">
+          <Link2 className="w-3.5 h-3.5 text-primary flex-shrink-0 mt-0.5" />
+          <span className="min-w-0">
+            <span className="text-foreground font-medium">Resources: </span>
+            {devotion.resources}
+          </span>
+        </div>
+      )}
+
+      {devotion.photos && devotion.photos.length > 0 && (
+        <div
+          className={`grid gap-1.5 mb-3 ${
+            devotion.photos.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+          }`}
+        >
+          {devotion.photos.map((src, i) => (
+            <img
+              key={i}
+              src={src}
+              alt={`Attachment ${i + 1}`}
+              className={`w-full object-cover rounded-lg border border-border ${
+                devotion.photos!.length === 1 ? 'max-h-72' : 'h-32'
+              }`}
+            />
+          ))}
+        </div>
+      )}
 
       <div className="flex items-center gap-1">
         <button

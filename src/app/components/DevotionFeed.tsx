@@ -6,6 +6,7 @@ interface DevotionFeedProps {
   currentUserName?: string;
   onDeletePost?: (devotionId: string) => void;
   onViewProfile?: (userId: string) => void;
+  onToggleLike?: (devotionId: string) => void;
 }
 
 export function DevotionFeed({
@@ -14,6 +15,7 @@ export function DevotionFeed({
   currentUserName,
   onDeletePost,
   onViewProfile,
+  onToggleLike,
 }: DevotionFeedProps) {
   return (
     <div className="divide-y divide-border">
@@ -25,6 +27,7 @@ export function DevotionFeed({
           currentUserName={currentUserName}
           onDelete={onDeletePost}
           onViewProfile={onViewProfile}
+          onToggleLike={onToggleLike}
         />
       ))}
     </div>

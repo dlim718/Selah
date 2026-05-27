@@ -51,6 +51,8 @@ interface ProfileTabProps {
   onOpenPost: (devotionId: string) => void;
   onDeletePost: (devotionId: string) => void;
   onViewProfile: (userId: string) => void;
+  onViewFollowList: (type: 'followers' | 'following') => void;
+  onToggleLike?: (devotionId: string) => void;
 }
 
 export function ProfileTab({
@@ -60,8 +62,13 @@ export function ProfileTab({
   onOpenPost,
   onDeletePost,
   onViewProfile,
+  onViewFollowList,
+  onToggleLike,
 }: ProfileTabProps) {
-  const social = { followers: 248, following: 186 };
+  const social = {
+    followers: profile.followers?.length ?? 0,
+    following: profile.following?.length ?? 0,
+  };
 
   const [selectedBook, setSelectedBook] = useState('');
 
@@ -83,11 +90,40 @@ export function ProfileTab({
 
   const quietTimes = devotions.filter((d) => d.logType === 'quiet-time').length;
 
+  const toLocalISO = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  const uniqueDates = new Set(
+    devotions.map((d) => d.date).filter((d): d is string => !!d)
+  );
+  const daysActive = uniqueDates.size;
+
+  let currentStreak = 0;
+  if (uniqueDates.size > 0) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    let cursor: Date | null = null;
+    if (uniqueDates.has(toLocalISO(today))) cursor = today;
+    else if (uniqueDates.has(toLocalISO(yesterday))) cursor = yesterday;
+
+    while (cursor && uniqueDates.has(toLocalISO(cursor))) {
+      currentStreak++;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+  }
+
   const stats = [
     { label: 'Quiet Times', value: quietTimes, icon: Coffee },
     { label: 'Total Logs', value: devotions.length, icon: BookOpen },
-    { label: 'Current Streak', value: 7, icon: Flame },
-    { label: 'Days Active', value: 89, icon: Calendar },
+    { label: 'Current Streak', value: currentStreak, icon: Flame },
+    { label: 'Days Active', value: daysActive, icon: Calendar },
   ];
 
   return (
@@ -117,15 +153,23 @@ export function ProfileTab({
 
           {/* Followers / Following */}
           <div className="flex items-stretch gap-8 mt-4 mb-5">
-            <div className="text-center">
+            <button
+              type="button"
+              onClick={() => onViewFollowList('followers')}
+              className="text-center active:opacity-70 transition-opacity"
+            >
               <p className="text-lg font-medium text-foreground">{social.followers}</p>
               <p className="text-xs text-muted-foreground">Followers</p>
-            </div>
+            </button>
             <div className="w-px bg-border" />
-            <div className="text-center">
+            <button
+              type="button"
+              onClick={() => onViewFollowList('following')}
+              className="text-center active:opacity-70 transition-opacity"
+            >
               <p className="text-lg font-medium text-foreground">{social.following}</p>
               <p className="text-xs text-muted-foreground">Following</p>
-            </div>
+            </button>
           </div>
 
           {/* Consolidated details */}
@@ -261,24 +305,47 @@ export function ProfileTab({
         </div>
 
         {/* Weekly Progress */}
-        <div className="bg-card border border-border rounded-lg p-4">
-          <h3 className="text-foreground mb-3">This Week</h3>
-          <div className="flex gap-2 mb-2">
-            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => (
-              <div key={i} className="flex-1 text-center">
-                <div
-                  className={`h-12 rounded-md mb-1 ${
-                    i < 5 ? 'bg-primary' : 'bg-muted'
-                  }`}
-                />
-                <p className="text-xs text-muted-foreground">{day}</p>
+        {(() => {
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          const dayOfWeek = today.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+          const daysFromMonday = (dayOfWeek + 6) % 7;
+          const monday = new Date(today);
+          monday.setDate(monday.getDate() - daysFromMonday);
+          const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+          const week = labels.map((label, i) => {
+            const date = new Date(monday);
+            date.setDate(monday.getDate() + i);
+            const iso = toLocalISO(date);
+            return {
+              label,
+              completed: uniqueDates.has(iso),
+              isToday: iso === toLocalISO(today),
+              isFuture: date > today,
+            };
+          });
+          const completedCount = week.filter((d) => d.completed).length;
+          return (
+            <div className="bg-card border border-border rounded-lg p-4">
+              <h3 className="text-foreground mb-3">This Week</h3>
+              <div className="flex gap-2 mb-2">
+                {week.map((d, i) => (
+                  <div key={i} className="flex-1 text-center">
+                    <div
+                      className={`h-12 rounded-md mb-1 ${
+                        d.completed ? 'bg-primary' : d.isFuture ? 'bg-muted/50' : 'bg-muted'
+                      } ${d.isToday ? 'ring-2 ring-primary/40' : ''}`}
+                    />
+                    <p className="text-xs text-muted-foreground">{d.label}</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <p className="text-sm text-muted-foreground text-center mt-3">
-            5 of 7 days completed
-          </p>
-        </div>
+              <p className="text-sm text-muted-foreground text-center mt-3">
+                {completedCount} of 7 days completed
+              </p>
+            </div>
+          );
+        })()}
 
         {/* Your Feed */}
         <div>
@@ -298,6 +365,7 @@ export function ProfileTab({
               currentUserName={profile.name}
               onDeletePost={onDeletePost}
               onViewProfile={onViewProfile}
+              onToggleLike={onToggleLike}
             />
           )}
         </div>

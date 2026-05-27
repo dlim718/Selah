@@ -25,9 +25,10 @@ export interface BibleStudyEvent {
 interface CreateEventProps {
   onClose: () => void;
   onSubmit: (event: Omit<BibleStudyEvent, 'id' | 'hostId' | 'hostName' | 'hostAvatar' | 'attendees'>) => void;
+  friends: { id: string; name: string; avatar: string }[];
 }
 
-export function CreateEvent({ onClose, onSubmit }: CreateEventProps) {
+export function CreateEvent({ onClose, onSubmit, friends }: CreateEventProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState('');
@@ -41,14 +42,6 @@ export function CreateEvent({ onClose, onSubmit }: CreateEventProps) {
   const [invitedFriends, setInvitedFriends] = useState<string[]>([]);
   const [showFriendSelector, setShowFriendSelector] = useState(false);
   const [notifyBefore, setNotifyBefore] = useState<number>(60);
-
-  const friends = [
-    { id: 'u1', name: 'Emily Chen', avatar: 'EC' },
-    { id: 'u2', name: 'James Wilson', avatar: 'JW' },
-    { id: 'u3', name: 'Rachel Green', avatar: 'RG' },
-    { id: 'u4', name: 'Daniel Park', avatar: 'DP' },
-    { id: 'u5', name: 'John Martinez', avatar: 'JM' },
-  ];
 
   const toggleFriend = (friendId: string) => {
     if (invitedFriends.includes(friendId)) {

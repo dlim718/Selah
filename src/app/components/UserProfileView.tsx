@@ -8,6 +8,7 @@ export interface PublicUser {
   name: string;
   username: string;
   avatar: string;
+  photo?: string;
   city: string;
   instagram: string;
   favoriteVerse: string;
@@ -56,9 +57,17 @@ export function UserProfileView({ user, onBack, onToggleFriend, onOpenPost }: Us
       {/* Profile Header */}
       <div className="bg-gradient-to-br from-primary/20 to-primary/10 px-4 pt-8 pb-6">
         <div className="flex flex-col items-center">
-          <div className="w-24 h-24 rounded-full bg-primary/20 flex items-center justify-center text-3xl text-primary mb-3 border-4 border-card">
-            {user.avatar}
-          </div>
+          {user.photo ? (
+            <img
+              src={user.photo}
+              alt={user.name}
+              className="w-24 h-24 rounded-full object-cover mb-3 border-4 border-card"
+            />
+          ) : (
+            <div className="w-24 h-24 rounded-full bg-primary/20 flex items-center justify-center text-3xl text-primary mb-3 border-4 border-card">
+              {user.avatar}
+            </div>
+          )}
           <h2 className="text-xl text-foreground mb-1">{user.name}</h2>
           <p className="text-sm text-muted-foreground mb-1">@{user.username}</p>
 

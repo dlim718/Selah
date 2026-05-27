@@ -1,16 +1,38 @@
-import { ArrowLeft, Calendar, MapPin, Users, Clock, BookOpen, Share2, CheckCircle, XCircle } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Users, BookOpen, Share2, CheckCircle, XCircle, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { BibleStudyEvent } from './CreateEvent';
+
+interface AttendeeUser {
+  id: string;
+  name: string;
+  avatar: string;
+  photo?: string;
+}
 
 interface EventDetailViewProps {
   event: BibleStudyEvent;
   isAttending: boolean;
   onBack: () => void;
   onToggleRSVP: (eventId: string) => void;
+  attendees?: AttendeeUser[];
+  onViewProfile?: (userId: string) => void;
+  isHost?: boolean;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }
 
-export function EventDetailView({ event, isAttending, onBack, onToggleRSVP }: EventDetailViewProps) {
+export function EventDetailView({
+  event,
+  isAttending,
+  onBack,
+  onToggleRSVP,
+  attendees = [],
+  onViewProfile,
+  isHost,
+  onEdit,
+  onDelete,
+}: EventDetailViewProps) {
   const [attending, setAttending] = useState(isAttending);
 
   const handleRSVP = () => {
@@ -99,18 +121,56 @@ export function EventDetailView({ event, isAttending, onBack, onToggleRSVP }: Ev
         </div>
 
         {/* Attendees */}
-        <div className="flex items-start gap-3 p-4 bg-card border border-border rounded-lg">
-          <Users className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
-          <div className="flex-1">
-            <p className="text-sm text-muted-foreground mb-1">Attendees</p>
-            <p className="text-foreground font-medium">
-              {event.attendees.length} going
-              {event.maxAttendees && ` · ${event.maxAttendees} max`}
-            </p>
-            {isFull && (
-              <p className="text-sm text-destructive mt-1">Event is full</p>
-            )}
+        <div className="p-4 bg-card border border-border rounded-lg">
+          <div className="flex items-start gap-3 mb-3">
+            <Users className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
+            <div className="flex-1">
+              <p className="text-sm text-muted-foreground mb-1">Attendees</p>
+              <p className="text-foreground font-medium">
+                {event.attendees.length} going
+                {event.maxAttendees && ` · ${event.maxAttendees} max`}
+              </p>
+              {isFull && (
+                <p className="text-sm text-destructive mt-1">Event is full</p>
+              )}
+            </div>
           </div>
+
+          {attendees.length === 0 ? (
+            <p className="text-sm text-muted-foreground pl-8">No attendees yet</p>
+          ) : (
+            <div className="space-y-1 pl-8">
+              {attendees.map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => onViewProfile?.(u.id)}
+                  disabled={!onViewProfile}
+                  className="w-full flex items-center gap-3 py-1.5 active:opacity-70 transition-opacity text-left disabled:cursor-default"
+                >
+                  {u.photo ? (
+                    <img
+                      src={u.photo}
+                      alt={u.name}
+                      className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-xs text-secondary-foreground flex-shrink-0">
+                      {u.avatar}
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-card-foreground truncate">
+                      {u.name}
+                      {u.id === event.hostId && (
+                        <span className="ml-2 text-xs text-primary">Host</span>
+                      )}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Scripture */}
@@ -169,6 +229,32 @@ export function EventDetailView({ event, isAttending, onBack, onToggleRSVP }: Ev
           >
             Cancel RSVP
           </button>
+        )}
+
+        {isHost && (onEdit || onDelete) && (
+          <div className="pt-2 border-t border-border space-y-2">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              Host actions
+            </p>
+            {onEdit && (
+              <button
+                onClick={onEdit}
+                className="w-full py-3 rounded-lg font-medium flex items-center justify-center gap-2 bg-secondary text-foreground border border-border active:opacity-80 transition-opacity"
+              >
+                <Pencil className="w-4 h-4" />
+                Edit event
+              </button>
+            )}
+            {onDelete && (
+              <button
+                onClick={onDelete}
+                className="w-full py-3 rounded-lg font-medium flex items-center justify-center gap-2 text-destructive border border-destructive/40 active:opacity-80 transition-opacity"
+              >
+                <Trash2 className="w-4 h-4" />
+                Delete event
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>

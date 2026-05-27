@@ -1,6 +1,7 @@
 import { Heart, MessageCircle, BookOpen, Trash2, Users, MapPin, Link2 } from 'lucide-react';
 import { useState } from 'react';
 import { getLogType, LogType } from './logTypes';
+import { PhotoLightbox } from './PhotoLightbox';
 
 /**
  * Format an ISO date (yyyy-mm-dd) as "May 18, 2026".
@@ -19,6 +20,7 @@ export function formatPostDate(iso?: string): string | null {
 
 export interface Devotion {
   id: string;
+  authorId?: string;
   author: string;
   authorAvatar: string;
   authorPhoto?: string;
@@ -44,6 +46,7 @@ interface DevotionCardProps {
   currentUserName?: string;
   onDelete?: (devotionId: string) => void;
   onViewProfile?: (userId: string) => void;
+  onToggleLike?: (devotionId: string) => void;
 }
 
 export function DevotionCard({
@@ -52,9 +55,11 @@ export function DevotionCard({
   currentUserName,
   onDelete,
   onViewProfile,
+  onToggleLike,
 }: DevotionCardProps) {
-  const [isLiked, setIsLiked] = useState(devotion.isLiked || false);
-  const [likes, setLikes] = useState(devotion.likes);
+  const isLiked = devotion.isLiked || false;
+  const likes = devotion.likes;
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const canDelete = !!onDelete && !!currentUserName && devotion.author === currentUserName;
 
@@ -62,12 +67,7 @@ export function DevotionCard({
   const LogTypeIcon = logType.icon;
 
   const handleLike = () => {
-    if (isLiked) {
-      setLikes(likes - 1);
-    } else {
-      setLikes(likes + 1);
-    }
-    setIsLiked(!isLiked);
+    onToggleLike?.(devotion.id);
   };
 
   return (
@@ -169,22 +169,34 @@ export function DevotionCard({
       )}
 
       {devotion.photos && devotion.photos.length > 0 && (
-        <div
-          className={`grid gap-1.5 mb-3 ${
-            devotion.photos.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
-          }`}
-        >
+        <div className="flex gap-1.5 mb-3 flex-wrap">
           {devotion.photos.map((src, i) => (
-            <img
+            <button
               key={i}
-              src={src}
-              alt={`Attachment ${i + 1}`}
-              className={`w-full object-cover rounded-lg border border-border ${
-                devotion.photos!.length === 1 ? 'max-h-72' : 'h-32'
-              }`}
-            />
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxIndex(i);
+              }}
+              aria-label={`View photo ${i + 1}`}
+              className="w-20 h-20 rounded-lg overflow-hidden border border-border active:opacity-80 transition-opacity"
+            >
+              <img
+                src={src}
+                alt={`Attachment ${i + 1}`}
+                className="w-full h-full object-cover"
+              />
+            </button>
           ))}
         </div>
+      )}
+
+      {lightboxIndex !== null && devotion.photos && (
+        <PhotoLightbox
+          photos={devotion.photos}
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
       )}
 
       <div className="flex items-center gap-1">

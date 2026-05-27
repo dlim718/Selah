@@ -1,7 +1,20 @@
 import { X, Calendar, Heart, MessageCircle, UserPlus, Check, XIcon, Bell } from 'lucide-react';
 import { toast } from 'sonner';
 
-export type NotificationType = 'event_invite' | 'event_reminder' | 'like' | 'comment' | 'friend_request';
+export type NotificationType =
+  | 'event_invite'
+  | 'event_reminder'
+  | 'event_update'
+  | 'event_cancelled'
+  | 'like'
+  | 'comment'
+  | 'reply'
+  | 'friend_request'
+  | 'follow'
+  | 'follow_back'
+  | 'follow_request'
+  | 'follow_accepted'
+  | 'tag';
 
 export interface Notification {
   id: string;
@@ -14,6 +27,7 @@ export interface Notification {
   eventId?: string;
   userId?: string;
   postId?: string;
+  actorId?: string;
 }
 
 interface NotificationsViewProps {
@@ -23,6 +37,8 @@ interface NotificationsViewProps {
   onDeclineEvent: (notificationId: string) => void;
   onMarkAsRead: (notificationId: string) => void;
   onViewEvent?: (eventId: string) => void;
+  onAcceptFollowRequest?: (actorId: string, notificationId: string) => void;
+  onDenyFollowRequest?: (actorId: string, notificationId: string) => void;
 }
 
 export function NotificationsView({
@@ -32,17 +48,27 @@ export function NotificationsView({
   onDeclineEvent,
   onMarkAsRead,
   onViewEvent,
+  onAcceptFollowRequest,
+  onDenyFollowRequest,
 }: NotificationsViewProps) {
   const getIcon = (type: NotificationType) => {
     switch (type) {
       case 'event_invite':
       case 'event_reminder':
+      case 'event_update':
+      case 'event_cancelled':
         return <Calendar className="w-5 h-5 text-primary" />;
       case 'like':
         return <Heart className="w-5 h-5 text-destructive" />;
       case 'comment':
+      case 'reply':
         return <MessageCircle className="w-5 h-5 text-primary" />;
       case 'friend_request':
+      case 'follow':
+      case 'follow_back':
+      case 'follow_request':
+      case 'follow_accepted':
+      case 'tag':
         return <UserPlus className="w-5 h-5 text-primary" />;
     }
   };
@@ -141,6 +167,32 @@ export function NotificationsView({
                               e.stopPropagation();
                               onDeclineEvent(notification.id);
                               toast.success('Invitation declined');
+                            }}
+                            className="flex-1 px-4 py-2 bg-secondary text-foreground rounded-lg text-sm font-medium flex items-center justify-center gap-2"
+                          >
+                            <XIcon className="w-4 h-4" />
+                            Decline
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Follow Request Actions */}
+                      {notification.type === 'follow_request' && notification.actorId && onAcceptFollowRequest && onDenyFollowRequest && (
+                        <div className="flex gap-2 mt-3">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onAcceptFollowRequest(notification.actorId!, notification.id);
+                            }}
+                            className="flex-1 px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium flex items-center justify-center gap-2"
+                          >
+                            <Check className="w-4 h-4" />
+                            Accept
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDenyFollowRequest(notification.actorId!, notification.id);
                             }}
                             className="flex-1 px-4 py-2 bg-secondary text-foreground rounded-lg text-sm font-medium flex items-center justify-center gap-2"
                           >

@@ -1,4 +1,4 @@
-import { X, Send, Calendar, Tag, FileText, ImagePlus, MapPin } from 'lucide-react';
+import { X, Send, Calendar, Tag, FileText, ImagePlus, MapPin, Check, Plus } from 'lucide-react';
 import { useState, useRef } from 'react';
 import { toast } from 'sonner';
 import { LOG_TYPES, LogType } from './logTypes';
@@ -18,11 +18,12 @@ interface CreateDevotionProps {
     taggedFriends?: { id: string; name: string }[];
     photos?: string[];
   }) => void;
+  friends: { id: string; name: string; avatar: string }[];
 }
 
 const MAX_PHOTOS = 4;
 
-export function CreateDevotion({ onClose, onSubmit }: CreateDevotionProps) {
+export function CreateDevotion({ onClose, onSubmit, friends }: CreateDevotionProps) {
   const [step, setStep] = useState<'type' | 'details'>('type');
   const [logType, setLogType] = useState<LogType>('quiet-time');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
@@ -55,15 +56,6 @@ export function CreateDevotion({ onClose, onSubmit }: CreateDevotionProps) {
   const removePhoto = (index: number) => {
     setPhotos((prev) => prev.filter((_, i) => i !== index));
   };
-
-  // ids match the profile directory so tagged names link to real profiles
-  const friends = [
-    { id: 'u5', name: 'John Martinez', avatar: 'JM' },
-    { id: 'u6', name: 'Lisa Kim', avatar: 'LK' },
-    { id: 'u7', name: 'David Roberts', avatar: 'DR' },
-    { id: 'u8', name: 'Grace Sanders', avatar: 'GS' },
-    { id: 'u9', name: 'Mark Thompson', avatar: 'MT' },
-  ];
 
   const handleSelectType = (type: LogType) => {
     setLogType(type);
@@ -188,6 +180,88 @@ export function CreateDevotion({ onClose, onSubmit }: CreateDevotionProps) {
               />
             </div>
 
+            {/* Tag Friends */}
+            <div className="rounded-xl border border-border bg-card p-3.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Tag className="w-4 h-4 text-primary" />
+                  <span className="text-sm font-medium text-card-foreground">Tag Friends</span>
+                  {taggedFriends.length > 0 && (
+                    <span className="text-xs text-muted-foreground">· {taggedFriends.length}</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowFriendSelector(!showFriendSelector)}
+                  className="text-primary text-sm font-medium"
+                >
+                  {showFriendSelector ? 'Done' : taggedFriends.length > 0 ? 'Manage' : 'Add'}
+                </button>
+              </div>
+
+              {taggedFriends.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-3">
+                  {taggedFriends.map((id) => {
+                    const f = friends.find((x) => x.id === id);
+                    if (!f) return null;
+                    return (
+                      <div
+                        key={id}
+                        className="flex items-center gap-1.5 bg-primary/10 text-primary pl-1 pr-2 py-0.5 rounded-full text-xs"
+                      >
+                        <div className="w-5 h-5 rounded-full bg-primary/20 flex items-center justify-center text-[10px] font-medium">
+                          {f.avatar}
+                        </div>
+                        <span className="font-medium">{f.name.split(' ')[0]}</span>
+                        <button
+                          type="button"
+                          onClick={() => toggleFriend(id)}
+                          aria-label={`Remove ${f.name}`}
+                          className="text-primary/70 active:text-primary"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {showFriendSelector && (
+                <div className="mt-3 pt-3 border-t border-border max-h-48 overflow-y-auto space-y-0.5">
+                  {friends.length === 0 ? (
+                    <p className="text-xs text-muted-foreground py-3 text-center">
+                      Follow people to tag them in posts.
+                    </p>
+                  ) : (
+                    friends.map((f) => {
+                      const selected = taggedFriends.includes(f.id);
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => toggleFriend(f.id)}
+                          className={`w-full flex items-center gap-2.5 px-2 py-2 rounded-lg transition-colors text-left ${
+                            selected ? 'bg-primary/10' : 'active:bg-secondary/40'
+                          }`}
+                        >
+                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium text-primary">
+                            {f.avatar}
+                          </div>
+                          <span className="text-sm text-card-foreground flex-1">{f.name}</span>
+                          {selected ? (
+                            <Check className="w-4 h-4 text-primary" />
+                          ) : (
+                            <Plus className="w-4 h-4 text-muted-foreground" />
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+
             <div>
               <label htmlFor="location" className="block mb-2 text-card-foreground text-sm">
                 Location (Optional)
@@ -287,66 +361,6 @@ export function CreateDevotion({ onClose, onSubmit }: CreateDevotionProps) {
                   </button>
                 )}
               </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-card-foreground text-sm">Tag Friends</label>
-                <button
-                  type="button"
-                  onClick={() => setShowFriendSelector(!showFriendSelector)}
-                  className="text-primary text-sm flex items-center gap-1"
-                >
-                  <Tag className="w-4 h-4" />
-                  {taggedFriends.length > 0 ? `${taggedFriends.length} tagged` : 'Add'}
-                </button>
-              </div>
-
-              {showFriendSelector && (
-                <div className="bg-secondary/30 rounded-lg p-3 space-y-2 max-h-48 overflow-y-auto">
-                  {friends.map((friend) => (
-                    <label
-                      key={friend.id}
-                      className="flex items-center gap-3 p-2 hover:bg-card rounded-lg cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={taggedFriends.includes(friend.id)}
-                        onChange={() => toggleFriend(friend.id)}
-                        className="w-4 h-4 rounded border-border text-primary focus:ring-2 focus:ring-primary"
-                      />
-                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs text-primary">
-                        {friend.avatar}
-                      </div>
-                      <span className="text-sm text-card-foreground">{friend.name}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-
-              {taggedFriends.length > 0 && !showFriendSelector && (
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {taggedFriends.map((friendId) => {
-                    const friend = friends.find(f => f.id === friendId);
-                    return (
-                      <div
-                        key={friendId}
-                        className="flex items-center gap-2 bg-primary/10 text-primary px-3 py-1 rounded-full text-sm"
-                      >
-                        <span>{friend?.avatar}</span>
-                        <span>{friend?.name.split(' ')[0]}</span>
-                        <button
-                          type="button"
-                          onClick={() => toggleFriend(friendId)}
-                          className="ml-1"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
             </div>
 
             <div className="flex items-center justify-between p-3 bg-secondary/30 rounded-lg">

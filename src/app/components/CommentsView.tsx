@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 
 export interface Comment {
   id: string;
+  authorId?: string;
+  parentId?: string;
   author: string;
   authorAvatar: string;
   authorPhoto?: string;

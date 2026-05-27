@@ -17,10 +17,40 @@ import { AuthScreen } from './components/AuthScreen';
 import { SignUpScreen } from './components/SignUpScreen';
 import { LoginScreen } from './components/LoginScreen';
 import { ProfileSetupScreen } from './components/ProfileSetupScreen';
+import { FollowListView } from './components/FollowListView';
 import { Comment } from './components/CommentsView';
 import { SelahLogo } from './components/SelahLogo';
 import { Devotion } from './components/DevotionCard';
 import { Toaster, toast } from 'sonner';
+import { useAuthUser, signInWithGoogle, signInWithApple, signInWithEmail, signUpWithEmail, signOut, listAllUsers, followUser, unfollowUser, requestFollow, acceptFollowRequest, denyFollowRequest } from '../lib/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import {
+  subscribeToNotifications,
+  markNotificationRead,
+  deleteNotification,
+  formatNotificationTime,
+} from '../lib/notifications';
+import {
+  createDevotion as createDevotionDoc,
+  deleteDevotion as deleteDevotionDoc,
+  subscribeFeed,
+  subscribeComments,
+  addComment as addCommentDoc,
+  deleteComment as deleteCommentDoc,
+  toggleLike as toggleLikeDoc,
+  toggleCommentLike as toggleCommentLikeDoc,
+  formatDevotionTime,
+} from '../lib/devotions';
+import {
+  createEvent as createEventDoc,
+  subscribeEvents,
+  joinEvent,
+  leaveEvent,
+  updateEvent as updateEventDoc,
+  deleteEvent as deleteEventDoc,
+} from '../lib/events';
+import { EditEvent } from './components/EditEvent';
 
 type OnboardingScreen = 'welcome' | 'auth' | 'signup' | 'login' | 'profile-setup' | 'complete';
 
@@ -34,400 +64,212 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'home' | 'community' | 'events' | 'profile'>('home');
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
+  const [viewingFollowList, setViewingFollowList] = useState<'followers' | 'following' | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const { user, profile, loading } = useAuthUser();
 
-  const [userProfile, setUserProfile] = useState<UserProfile>({
-    name: '',
-    username: '',
-    avatar: '',
-    city: '',
-    instagram: '',
-    favoriteVerse: '',
-    bio: '',
-    isPrivate: false,
-  });
+  const emptyProfile: UserProfile = {
+  name: '',
+  username: '',
+  avatar: '',
+  city: '',
+  instagram: '',
+  favoriteVerse: '',
+  bio: '',
+  isPrivate: false,
+};
+
+const [userProfile, setUserProfile] = useState<UserProfile>(emptyProfile);
 
   // Check if user is already authenticated (simulating session check)
   useEffect(() => {
-    const storedAuth = localStorage.getItem('selah_authenticated');
-    const storedProfile = localStorage.getItem('selah_profile');
+  if (loading) return
 
-    if (storedAuth === 'true' && storedProfile) {
-      setIsAuthenticated(true);
-      setUserProfile(JSON.parse(storedProfile));
-      setOnboardingScreen('complete');
+  if (user) {
+    setIsAuthenticated(true)
+
+    if (profile) {
+      setUserProfile(profile)
+      setOnboardingScreen('complete')
+    } else {
+      setOnboardingScreen('profile-setup')
     }
-  }, []);
+  } else {
+    setIsAuthenticated(false)
+    setUserProfile(emptyProfile)
+    setOnboardingScreen('welcome')
+  }
+}, [user, profile, loading])
 
-  const [friends, setFriends] = useState<string[]>([]);
+  const [allUsers, setAllUsers] = useState<Record<string, PublicUser>>({});
+  const friends = userProfile.following ?? [];
 
-  const [events, setEvents] = useState<BibleStudyEvent[]>([
-    {
-      id: 'e1',
-      title: 'Monday Morning Bible Study',
-      description: 'Join us for coffee and study of the Gospel of John. All are welcome!',
-      date: '2026-05-19',
-      time: '08:00',
-      location: 'Starbucks Downtown',
-      address: '123 Main St, Nashville TN',
-      hostId: 'host1',
-      hostName: 'Sarah Johnson',
-      hostAvatar: 'SJ',
-      maxAttendees: 12,
-      attendees: ['user1', 'user2', 'user3', 'user4', 'user5'],
-      scripture: 'Gospel of John',
-      isRecurring: true,
-      recurrence: 'weekly',
-    },
-    {
-      id: 'e2',
-      title: 'Young Adults Prayer Night',
-      description: 'A time to come together in worship and prayer.',
-      date: '2026-05-22',
-      time: '19:00',
-      location: 'Grace Community Church',
-      address: '456 Church Ave, Nashville TN',
-      hostId: 'host2',
-      hostName: 'Michael Chen',
-      hostAvatar: 'MC',
-      attendees: ['user1', 'user2', 'user3', 'user4', 'user5', 'user6', 'user7', 'user8'],
-      isRecurring: false,
-    },
-    {
-      id: 'e3',
-      title: 'Women\'s Bible Study',
-      description: 'Studying Proverbs 31 together.',
-      date: '2026-05-25',
-      time: '10:00',
-      location: 'The Coffee House',
-      address: '789 Oak St, Nashville TN',
-      hostId: 'host3',
-      hostName: 'Emma Davis',
-      hostAvatar: 'ED',
-      maxAttendees: 8,
-      attendees: ['user1', 'user2'],
-      scripture: 'Proverbs 31',
-      isRecurring: true,
-      recurrence: 'weekly',
-    },
-  ]);
+  useEffect(() => {
+    if (!isAuthenticated || !user) {
+      setAllUsers({});
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const list = await listAllUsers();
+        if (cancelled) return;
+        const byId: Record<string, PublicUser> = {};
+        list.forEach((u: any) => {
+          if (u.uid === user.uid) return;
+          byId[u.uid] = {
+            id: u.uid,
+            name: u.name ?? 'Unknown',
+            username: u.username ?? '',
+            avatar: u.avatar ?? (u.name ? u.name.slice(0, 1).toUpperCase() : '?'),
+            photo: u.photo || undefined,
+            city: u.city ?? '',
+            instagram: u.instagram ?? '',
+            favoriteVerse: u.favoriteVerse ?? '',
+            bio: u.bio ?? '',
+            isPrivate: u.isPrivate ?? false,
+            isFriend: false,
+            streak: 0,
+            totalDevotions: 0,
+            recentDevotions: [],
+          };
+        });
+        setAllUsers(byId);
+      } catch (err) {
+        console.error('Failed to load users:', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, user]);
 
-  const [attendingEventIds, setAttendingEventIds] = useState<string[]>(['e1']);
+  const [events, setEvents] = useState<BibleStudyEvent[]>([]);
 
-  const [notifications, setNotifications] = useState<Notification[]>([
-    {
-      id: 'n1',
-      type: 'event_invite',
-      title: 'Event Invitation',
-      message: 'Emily Chen invited you to Monday Morning Bible Study',
-      timestamp: '2 hours ago',
-      read: false,
-      actionable: true,
-      eventId: 'e1',
-    },
-    {
-      id: 'n2',
-      type: 'event_reminder',
-      title: 'Event Reminder',
-      message: 'Monday Morning Bible Study starts in 1 hour',
-      timestamp: '1 hour ago',
-      read: false,
-      eventId: 'e1',
-    },
-    {
-      id: 'n3',
-      type: 'comment',
-      title: 'New Comment',
-      message: 'Michael Chen commented on your devotion',
-      timestamp: '3 hours ago',
-      read: true,
-      postId: '1',
-    },
-    {
-      id: 'n4',
-      type: 'like',
-      title: 'Sarah Johnson liked your post',
-      message: 'Your reflection on Philippians 4:13',
-      timestamp: '5 hours ago',
-      read: true,
-    },
-  ]);
+  useEffect(() => {
+    if (!isAuthenticated || !user) {
+      setEvents([]);
+      return;
+    }
+    const unsub = subscribeEvents(user.uid, (stored) => {
+      setEvents(
+        stored.map((e) => ({
+          id: e.id,
+          title: e.title,
+          description: e.description,
+          date: e.date,
+          time: e.time,
+          location: e.location,
+          address: e.address,
+          hostId: e.hostId,
+          hostName: e.hostName,
+          hostAvatar: e.hostAvatar,
+          maxAttendees: e.maxAttendees,
+          attendees: e.attendees,
+          invitedUsers: e.invitedUsers,
+          scripture: e.scripture,
+          isRecurring: e.isRecurring,
+          recurrence: e.recurrence,
+          notifyBefore: e.notifyBefore,
+        }))
+      );
+    });
+    return () => unsub();
+  }, [isAuthenticated, user]);
 
-  // Mock users for viewing profiles (expanded database)
-  const mockUsers: Record<string, PublicUser> = {
-    u1: {
-      id: 'u1',
-      name: 'Emily Chen',
-      username: 'emilyc',
-      avatar: 'EC',
-      city: 'Nashville, TN',
-      instagram: 'emilychen',
-      favoriteVerse: 'Proverbs 31:25',
-      bio: 'Coffee lover ☕ | Following Jesus daily',
-      isPrivate: false,
-      isFriend: friends.includes('u1'),
-      streak: 12,
-      totalDevotions: 45,
-      recentDevotions: [
-        {
-          id: 'ec1',
-          author: 'Emily Chen',
-          authorAvatar: 'EC',
-          scripture: 'Proverbs 31:25',
-          reflection: 'She is clothed with strength and dignity, and she laughs without fear of the future. This verse reminds me to trust God with tomorrow.',
-          timestamp: '1 day ago',
-          likes: 15,
-          comments: 3,
-          isLiked: false,
-        },
-      ],
-    },
-    u2: {
-      id: 'u2',
-      name: 'James Wilson',
-      username: 'jwilson',
-      avatar: 'JW',
-      city: 'Franklin, TN',
-      instagram: 'jameswilson',
-      favoriteVerse: 'Romans 8:28',
-      bio: 'Husband | Dad | Servant',
-      isPrivate: true,
-      isFriend: friends.includes('u2'),
-      streak: 21,
-      totalDevotions: 67,
-      recentDevotions: [
-        {
-          id: 'jw1',
-          author: 'James Wilson',
-          authorAvatar: 'JW',
-          scripture: 'Romans 8:28',
-          reflection: 'God works all things together for good. Even in difficult seasons, He is faithful.',
-          timestamp: '3 hours ago',
-          likes: 22,
-          comments: 7,
-          isLiked: false,
-        },
-      ],
-    },
-    u3: {
-      id: 'u3',
-      name: 'Rachel Green',
-      username: 'rachelg',
-      avatar: 'RG',
-      city: 'Brentwood, TN',
-      instagram: '',
-      favoriteVerse: 'Psalm 46:5',
-      bio: 'Seeking Jesus in the everyday moments 🌿',
-      isPrivate: true,
-      isFriend: friends.includes('u3'),
-      streak: 8,
-      totalDevotions: 29,
-    },
-    u4: {
-      id: 'u4',
-      name: 'Daniel Park',
-      username: 'dpark',
-      avatar: 'DP',
-      city: 'Nashville, TN',
-      instagram: 'danielpark',
-      favoriteVerse: 'Joshua 1:9',
-      bio: 'Designer | Worship Leader | Jesus Follower',
-      isPrivate: false,
-      isFriend: friends.includes('u4'),
-      streak: 18,
-      totalDevotions: 53,
-    },
-    u5: {
-      id: 'u5',
-      name: 'John Martinez',
-      username: 'johnm',
-      avatar: 'JM',
-      city: 'Nashville, TN',
-      instagram: 'johnmartinez',
-      favoriteVerse: 'Matthew 28:19',
-      bio: 'Youth pastor spreading the Gospel',
-      isPrivate: false,
-      isFriend: friends.includes('u5'),
-      streak: 14,
-      totalDevotions: 38,
-    },
-    u6: {
-      id: 'u6',
-      name: 'Lisa Kim',
-      username: 'lisakim',
-      avatar: 'LK',
-      city: 'Murfreesboro, TN',
-      instagram: 'lisakimmusic',
-      favoriteVerse: 'Psalm 95:1',
-      bio: 'Worship leader | Prayer warrior',
-      isPrivate: false,
-      isFriend: friends.includes('u6'),
-      streak: 21,
-      totalDevotions: 82,
-    },
-    u7: {
-      id: 'u7',
-      name: 'David Roberts',
-      username: 'droberts',
-      avatar: 'DR',
-      city: 'Nashville, TN',
-      instagram: '',
-      favoriteVerse: '2 Timothy 2:2',
-      bio: 'College ministry leader',
-      isPrivate: true,
-      isFriend: friends.includes('u7'),
-      streak: 7,
-      totalDevotions: 34,
-    },
-    u8: {
-      id: 'u8',
-      name: 'Grace Sanders',
-      username: 'gracesanders',
-      avatar: 'GS',
-      city: 'Franklin, TN',
-      instagram: 'gracesanders',
-      favoriteVerse: 'Ephesians 2:8-9',
-      bio: 'Missionary | Writer | Speaker',
-      isPrivate: false,
-      isFriend: friends.includes('u8'),
-      streak: 28,
-      totalDevotions: 156,
-    },
-    u9: {
-      id: 'u9',
-      name: 'Mark Thompson',
-      username: 'markthompson',
-      avatar: 'MT',
-      city: 'Nashville, TN',
-      instagram: 'markteaches',
-      favoriteVerse: '2 Timothy 3:16',
-      bio: 'Bible teacher & encourager',
-      isPrivate: false,
-      isFriend: friends.includes('u9'),
-      streak: 5,
-      totalDevotions: 27,
-    },
-    u10: {
-      id: 'u10',
-      name: 'Jennifer Lee',
-      username: 'jenniferlee',
-      avatar: 'JL',
-      city: 'Brentwood, TN',
-      instagram: 'jenniferleeblogs',
-      favoriteVerse: 'Proverbs 22:6',
-      bio: 'Mom | Blogger | Jesus follower',
-      isPrivate: false,
-      isFriend: friends.includes('u10'),
-      streak: 11,
-      totalDevotions: 49,
-    },
-    u11: {
-      id: 'u11',
-      name: 'Samuel Brooks',
-      username: 'sambrooks',
-      avatar: 'SB',
-      city: 'Nashville, TN',
-      instagram: '',
-      favoriteVerse: '1 Peter 5:2',
-      bio: 'Seminary student | Aspiring pastor',
-      isPrivate: true,
-      isFriend: friends.includes('u11'),
-      streak: 16,
-      totalDevotions: 63,
-    },
-    u12: {
-      id: 'u12',
-      name: 'Amy Rodriguez',
-      username: 'amyrodriguez',
-      avatar: 'AR',
-      city: 'Franklin, TN',
-      instagram: 'amyprays',
-      favoriteVerse: '1 Thessalonians 5:17',
-      bio: 'Small group leader | Intercessor',
-      isPrivate: false,
-      isFriend: friends.includes('u12'),
-      streak: 19,
-      totalDevotions: 71,
-    },
-  };
+  const attendingEventIds = user
+    ? events.filter((e) => e.attendees.includes(user.uid)).map((e) => e.id)
+    : [];
 
-  const [devotionComments, setDevotionComments] = useState<Record<string, Comment[]>>({
-    '1': [
-      {
-        id: 'c1',
-        author: 'Michael Chen',
-        authorAvatar: 'MC',
-        text: 'This is so encouraging! I needed to hear this today.',
-        timestamp: '1 hour ago',
-        likes: 3,
-        isLiked: false,
-      },
-      {
-        id: 'c2',
-        author: 'Emma Davis',
-        authorAvatar: 'ED',
-        text: 'Amen! His strength is truly made perfect in our weakness.',
-        timestamp: '30 mins ago',
-        likes: 5,
-        isLiked: true,
-      },
-    ],
-    '2': [
-      {
-        id: 'c3',
-        author: 'Sarah Johnson',
-        authorAvatar: 'SJ',
-        text: 'I love this reminder to be still. Starting my mornings in silence has been transformative for me too!',
-        timestamp: '2 hours ago',
-        likes: 4,
-        isLiked: false,
-      },
-    ],
-  });
+  const [notifications, setNotifications] = useState<Notification[]>([]);
 
-  const [devotions, setDevotions] = useState<Devotion[]>([
-    {
-      id: '1',
-      author: 'Sarah Johnson',
-      authorAvatar: 'SJ',
-      scripture: 'Philippians 4:13',
-      logType: 'daily-devotion',
-      reflection: 'Today reminded me that I can do all things through Christ who strengthens me. When I face challenges at work or in my personal life, I need to remember that His strength is made perfect in my weakness. This verse has become my daily anchor.',
-      date: '2026-05-18',
-      timestamp: '2 hours ago',
-      likes: 24,
-      comments: 5,
-      isLiked: false,
-    },
-    {
-      id: '2',
-      author: 'Michael Chen',
-      authorAvatar: 'MC',
-      scripture: 'Psalm 46:10',
-      logType: 'quiet-time',
-      reflection: 'In the midst of a busy season, God reminded me to "Be still and know that I am God." Sometimes the most spiritual thing we can do is rest and trust. I\'ve been practicing this by starting my mornings in silence before diving into the day.',
-      date: '2026-05-18',
-      timestamp: '5 hours ago',
-      likes: 31,
-      comments: 8,
-      isLiked: true,
-    },
-    {
-      id: '3',
-      author: 'Emma Davis',
-      authorAvatar: 'ED',
-      scripture: 'Proverbs 3:5-6',
-      logType: 'bible-study',
-      reflection: 'Trust in the LORD with all your heart. This passage spoke to me during a major life decision. Instead of leaning on my own understanding, I\'m learning to acknowledge Him in all my ways. Peace has replaced anxiety as I surrender control.',
-      date: '2026-05-17',
-      timestamp: '1 day ago',
-      likes: 42,
-      comments: 12,
-      isLiked: false,
-    },
-  ]);
+  useEffect(() => {
+    if (!isAuthenticated || !user) {
+      setNotifications([]);
+      return;
+    }
+    const unsub = subscribeToNotifications(user.uid, (stored) => {
+      setNotifications(
+        stored.map((n) => ({
+          id: n.id,
+          type: n.type as Notification['type'],
+          title: n.title,
+          message: n.message,
+          timestamp: formatNotificationTime(n.createdAt),
+          read: n.read,
+          eventId: n.eventId,
+          postId: n.postId,
+          actorId: n.actorId,
+          actionable: n.type === 'follow_request' || n.type === 'event_invite',
+        }))
+      );
+    });
+    return () => unsub();
+  }, [isAuthenticated, user]);
 
-  const handleCreateDevotion = (newDevotion: {
+  const [currentComments, setCurrentComments] = useState<Comment[]>([]);
+
+  useEffect(() => {
+    if (!selectedPostId) {
+      setCurrentComments([]);
+      return;
+    }
+    const unsub = subscribeComments(selectedPostId, (stored) => {
+      setCurrentComments(
+        stored.map((c) => ({
+          id: c.id,
+          authorId: c.authorId,
+          author: c.author,
+          authorAvatar: c.authorAvatar,
+          authorPhoto: c.authorPhoto,
+          text: c.text,
+          timestamp: formatDevotionTime(c.createdAt),
+          parentId: c.parentId,
+          likes: c.likedBy.length,
+          isLiked: user ? c.likedBy.includes(user.uid) : false,
+        }))
+      );
+    });
+    return () => unsub();
+  }, [selectedPostId]);
+
+  const [devotions, setDevotions] = useState<Devotion[]>([]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user) {
+      setDevotions([]);
+      return;
+    }
+    const following = userProfile.following ?? [];
+    const authorIds = Array.from(new Set([user.uid, ...following]));
+    const unsub = subscribeFeed(authorIds, (stored) => {
+      setDevotions(
+        stored.map((d) => ({
+          id: d.id,
+          author: d.author,
+          authorAvatar: d.authorAvatar,
+          authorPhoto: d.authorPhoto,
+          scripture: d.scripture,
+          reflection: d.reflection,
+          logType: d.logType as Devotion['logType'],
+          date: d.date,
+          location: d.location,
+          resources: d.resources,
+          taggedFriends: d.taggedFriends,
+          photos: d.photos,
+          timestamp: formatDevotionTime(d.createdAt),
+          likes: d.likedBy.length,
+          comments: d.commentCount,
+          isLiked: d.likedBy.includes(user.uid),
+          authorId: d.authorId,
+        }))
+      );
+    });
+    return () => unsub();
+  }, [isAuthenticated, user, userProfile.following]);
+
+  const handleCreateDevotion = async (newDevotion: {
     scripture: string;
     reflection: string;
     logType: Devotion['logType'];
@@ -437,145 +279,251 @@ export default function App() {
     taggedFriends?: { id: string; name: string }[];
     photos?: string[];
   }) => {
-    const devotion: Devotion = {
-      id: Date.now().toString(),
-      author: userProfile.name,
-      authorAvatar: userProfile.avatar,
-      authorPhoto: userProfile.photo,
-      scripture: newDevotion.scripture,
-      logType: newDevotion.logType,
-      date: newDevotion.date,
-      location: newDevotion.location,
-      resources: newDevotion.resources,
-      reflection: newDevotion.reflection,
-      taggedFriends: newDevotion.taggedFriends,
-      photos: newDevotion.photos,
-      timestamp: 'Just now',
-      likes: 0,
-      comments: 0,
-      isLiked: false,
-    };
-    setDevotions([devotion, ...devotions]);
+    if (!user) {
+      toast.error('You must be signed in to post.');
+      return;
+    }
+    try {
+      await createDevotionDoc({
+        authorId: user.uid,
+        author: userProfile.name,
+        authorAvatar: userProfile.avatar,
+        authorPhoto: userProfile.photo,
+        scripture: newDevotion.scripture,
+        reflection: newDevotion.reflection,
+        logType: newDevotion.logType,
+        date: newDevotion.date,
+        location: newDevotion.location,
+        resources: newDevotion.resources,
+        taggedFriends: newDevotion.taggedFriends,
+        photos: newDevotion.photos,
+      });
+    } catch (err: any) {
+      console.error('Failed to create devotion:', err);
+      toast.error(err?.message ?? 'Could not save your post.');
+    }
   };
 
   const handleOpenPost = (devotionId: string) => {
     setSelectedPostId(devotionId);
   };
 
-  const handleDeleteDevotion = (devotionId: string) => {
-    setDevotions((prev) => prev.filter((d) => d.id !== devotionId));
-    setDevotionComments((prev) => {
-      const next = { ...prev };
-      delete next[devotionId];
-      return next;
-    });
+  const handleDeleteDevotion = async (devotionId: string) => {
     setSelectedPostId((prev) => (prev === devotionId ? null : prev));
-    toast.success('Devotion deleted');
+    try {
+      await deleteDevotionDoc(devotionId);
+      toast.success('Devotion deleted');
+    } catch (err: any) {
+      console.error('Failed to delete devotion:', err);
+      toast.error(err?.message ?? 'Could not delete post.');
+    }
   };
 
-  const handleAddComment = (text: string) => {
+  const photoFor = (authorId?: string, fallback?: string) => {
+    if (!authorId) return fallback;
+    if (authorId === user?.uid) return userProfile.photo || fallback;
+    return allUsers[authorId]?.photo || fallback;
+  };
+
+  const enrichedDevotions = devotions.map((d) => ({
+    ...d,
+    authorPhoto: photoFor(d.authorId, d.authorPhoto),
+  }));
+
+  const enrichedComments = currentComments.map((c) => ({
+    ...c,
+    authorPhoto: photoFor(c.authorId, c.authorPhoto),
+  }));
+
+  const selectedDevotion = enrichedDevotions.find((d) => d.id === selectedPostId);
+
+  const handleAddComment = async (text: string, parentId?: string) => {
+    if (!selectedPostId || !selectedDevotion || !user) return;
+    const parent = parentId
+      ? currentComments.find((c) => c.id === parentId)
+      : undefined;
+    try {
+      await addCommentDoc({
+        devotionId: selectedPostId,
+        authorId: user.uid,
+        author: userProfile.name,
+        authorAvatar: userProfile.avatar,
+        authorPhoto: userProfile.photo,
+        text,
+        postAuthorId: selectedDevotion.authorId ?? '',
+        parentId,
+        parentAuthorId: parent?.authorId,
+      });
+    } catch (err: any) {
+      console.error('Failed to add comment:', err);
+      toast.error(err?.message ?? 'Could not post comment.');
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
     if (!selectedPostId) return;
-
-    const currentComments = devotionComments[selectedPostId] || [];
-    const newComment: Comment = {
-      id: Date.now().toString(),
-      author: 'You',
-      authorAvatar: 'ME',
-      authorPhoto: userProfile.photo,
-      text: text,
-      timestamp: 'Just now',
-      likes: 0,
-      isLiked: false,
-    };
-
-    setDevotionComments({
-      ...devotionComments,
-      [selectedPostId]: [...currentComments, newComment],
-    });
-
-    setDevotions(
-      devotions.map((d) =>
-        d.id === selectedPostId ? { ...d, comments: d.comments + 1 } : d
-      )
-    );
+    try {
+      await deleteCommentDoc(selectedPostId, commentId);
+    } catch (err: any) {
+      console.error('Failed to delete comment:', err);
+      toast.error(err?.message ?? 'Could not delete comment.');
+    }
   };
 
-  const handleDeleteComment = (commentId: string) => {
-    if (!selectedPostId) return;
-    const currentComments = devotionComments[selectedPostId] || [];
-    if (!currentComments.some((c) => c.id === commentId)) return;
-
-    setDevotionComments({
-      ...devotionComments,
-      [selectedPostId]: currentComments.filter((c) => c.id !== commentId),
-    });
-
-    setDevotions(
-      devotions.map((d) =>
-        d.id === selectedPostId
-          ? { ...d, comments: Math.max(0, d.comments - 1) }
-          : d
-      )
-    );
+  const handleToggleCommentLike = async (commentId: string) => {
+    if (!selectedPostId || !user) return;
+    const c = currentComments.find((x) => x.id === commentId);
+    if (!c) return;
+    const willLike = !c.isLiked;
+    try {
+      await toggleCommentLikeDoc({
+        devotionId: selectedPostId,
+        commentId,
+        uid: user.uid,
+        liked: willLike,
+        commentAuthorId: c.authorId ?? '',
+        actorName: userProfile.name || 'Someone',
+      });
+    } catch (err: any) {
+      console.error('Failed to toggle comment like:', err);
+      toast.error(err?.message ?? 'Could not update like.');
+    }
   };
 
-  const selectedDevotion = devotions.find((d) => d.id === selectedPostId);
-  const currentComments = selectedPostId ? devotionComments[selectedPostId] || [] : [];
+  const handleToggleLike = async (devotionId: string) => {
+    if (!user) return;
+    const target = devotions.find((d) => d.id === devotionId);
+    if (!target) return;
+    const willLike = !target.isLiked;
+    try {
+      await toggleLikeDoc({
+        devotionId,
+        uid: user.uid,
+        liked: willLike,
+        postAuthorId: target.authorId ?? '',
+        actorName: userProfile.name || 'Someone',
+      });
+    } catch (err: any) {
+      console.error('Failed to toggle like:', err);
+      toast.error(err?.message ?? 'Could not update like.');
+    }
+  };
 
-  const handleSaveProfile = (profile: UserProfile) => {
+  const handleSaveProfile = async (profile: UserProfile) => {
+    if (!user) return;
     setUserProfile(profile);
-    localStorage.setItem('selah_profile', JSON.stringify(profile));
-    setDevotions(
-      devotions.map((d) =>
-        d.author === 'You' || d.authorAvatar === userProfile.avatar
-          ? {
-              ...d,
-              author: profile.name,
-              authorAvatar: profile.avatar,
-              authorPhoto: profile.photo,
-            }
-          : d
-      )
-    );
+    try {
+      const { name, username, avatar, photo, city, instagram, favoriteVerse, bio, isPrivate } = profile;
+      await setDoc(
+        doc(db, 'users', user.uid),
+        { name, username, avatar, photo: photo ?? '', city, instagram, favoriteVerse, bio, isPrivate },
+        { merge: true }
+      );
+    } catch (err: any) {
+      console.error('Failed to save profile:', err);
+      toast.error(err?.message ?? 'Could not save profile changes.');
+    }
   };
 
   const handleViewProfile = (userId: string) => {
     setViewingUserId(userId);
   };
 
-  const handleToggleFriend = (userId: string) => {
-    if (friends.includes(userId)) {
-      setFriends(friends.filter((id) => id !== userId));
-    } else {
-      setFriends([...friends, userId]);
+  const handleToggleFriend = async (userId: string) => {
+    if (!user) {
+      toast.error('You must be signed in.');
+      return;
+    }
+    const currentFollowing = userProfile.following ?? [];
+    const isFollowing = currentFollowing.includes(userId);
+    const target = allUsers[userId];
+
+    if (!isFollowing && target?.isPrivate) {
+      try {
+        await requestFollow({
+          fromUid: user.uid,
+          fromName: userProfile.name || 'Someone',
+          fromAvatar: userProfile.avatar || '',
+          toUid: userId,
+        });
+        toast.success(`Follow request sent to ${target.name}`);
+      } catch (err: any) {
+        console.error('Follow request failed:', err);
+        toast.error(err?.message ?? 'Could not send follow request.');
+      }
+      return;
+    }
+
+    const nextFollowing = isFollowing
+      ? currentFollowing.filter((id) => id !== userId)
+      : [...currentFollowing, userId];
+    setUserProfile({ ...userProfile, following: nextFollowing });
+    try {
+      if (isFollowing) {
+        await unfollowUser(user.uid, userId);
+      } else {
+        await followUser(user.uid, userId);
+      }
+    } catch (err: any) {
+      console.error('Follow toggle failed:', err);
+      toast.error(err?.message ?? 'Could not update follow status.');
+      setUserProfile({ ...userProfile, following: currentFollowing });
     }
   };
 
-  const handleCreateEvent = (eventData: Omit<BibleStudyEvent, 'id' | 'hostId' | 'hostName' | 'hostAvatar' | 'attendees'>) => {
-    const newEvent: BibleStudyEvent = {
-      ...eventData,
-      id: Date.now().toString(),
-      hostId: 'me',
-      hostName: userProfile.name,
-      hostAvatar: userProfile.avatar,
-      attendees: ['me'],
-    };
-    setEvents([newEvent, ...events]);
-    setAttendingEventIds([...attendingEventIds, newEvent.id]);
+  const handleAcceptFollowRequest = async (actorId: string, notificationId: string) => {
+    if (!user) return;
+    try {
+      await acceptFollowRequest({
+        requestId: `${actorId}_${user.uid}`,
+        currentUid: user.uid,
+      });
+      await deleteNotification(notificationId);
+      toast.success('Follow request accepted');
+    } catch (err: any) {
+      console.error('Failed to accept follow request:', err);
+      toast.error(err?.message ?? 'Could not accept request.');
+    }
+  };
 
-    // Create notifications for invited friends
-    if (eventData.invitedUsers && eventData.invitedUsers.length > 0) {
-      const newNotifications = eventData.invitedUsers.map((userId) => ({
-        id: `n-${Date.now()}-${userId}`,
-        type: 'event_invite' as const,
-        title: 'Event Invitation',
-        message: `${userProfile.name} invited you to ${eventData.title}`,
-        timestamp: 'Just now',
-        read: false,
-        actionable: true,
-        eventId: newEvent.id,
-      }));
-      setNotifications([...newNotifications, ...notifications]);
+  const handleDenyFollowRequest = async (actorId: string, notificationId: string) => {
+    if (!user) return;
+    try {
+      await denyFollowRequest(`${actorId}_${user.uid}`);
+      await deleteNotification(notificationId);
+      toast.success('Follow request declined');
+    } catch (err: any) {
+      console.error('Failed to deny follow request:', err);
+      toast.error(err?.message ?? 'Could not decline request.');
+    }
+  };
+
+  const handleCreateEvent = async (eventData: Omit<BibleStudyEvent, 'id' | 'hostId' | 'hostName' | 'hostAvatar' | 'attendees'>) => {
+    if (!user) {
+      toast.error('You must be signed in to create an event.');
+      return;
+    }
+    try {
+      await createEventDoc({
+        hostId: user.uid,
+        hostName: userProfile.name,
+        hostAvatar: userProfile.avatar,
+        title: eventData.title,
+        description: eventData.description,
+        date: eventData.date,
+        time: eventData.time,
+        location: eventData.location,
+        address: eventData.address,
+        scripture: eventData.scripture,
+        maxAttendees: eventData.maxAttendees,
+        invitedUsers: eventData.invitedUsers ?? [],
+        isRecurring: eventData.isRecurring,
+        recurrence: eventData.recurrence,
+        notifyBefore: eventData.notifyBefore,
+      });
+    } catch (err: any) {
+      console.error('Failed to create event:', err);
+      toast.error(err?.message ?? 'Could not create event.');
     }
   };
 
@@ -583,58 +531,89 @@ export default function App() {
     setSelectedEventId(eventId);
   };
 
-  const handleToggleRSVP = (eventId: string) => {
-    if (attendingEventIds.includes(eventId)) {
-      setAttendingEventIds(attendingEventIds.filter((id) => id !== eventId));
-      setEvents(
-        events.map((e) =>
-          e.id === eventId
-            ? { ...e, attendees: e.attendees.filter((id) => id !== 'me') }
-            : e
-        )
-      );
-    } else {
-      setAttendingEventIds([...attendingEventIds, eventId]);
-      setEvents(
-        events.map((e) =>
-          e.id === eventId ? { ...e, attendees: [...e.attendees, 'me'] } : e
-        )
-      );
+  const handleToggleRSVP = async (eventId: string) => {
+    if (!user) return;
+    const attending = attendingEventIds.includes(eventId);
+    try {
+      if (attending) {
+        await leaveEvent(eventId, user.uid);
+      } else {
+        await joinEvent(eventId, user.uid);
+      }
+    } catch (err: any) {
+      console.error('Failed to update RSVP:', err);
+      toast.error(err?.message ?? 'Could not update RSVP.');
     }
   };
 
   const selectedEvent = events.find((e) => e.id === selectedEventId);
+  const editingEvent = events.find((e) => e.id === editingEventId);
 
-  const handleAcceptEventInvite = (eventId: string, notificationId: string) => {
-    if (!attendingEventIds.includes(eventId)) {
-      setAttendingEventIds([...attendingEventIds, eventId]);
-      setEvents(
-        events.map((e) =>
-          e.id === eventId ? { ...e, attendees: [...e.attendees, 'me'] } : e
-        )
-      );
+  const handleEditEvent = async (changes: Parameters<typeof updateEventDoc>[0]['input']) => {
+    if (!user || !editingEvent) return;
+    try {
+      await updateEventDoc({
+        eventId: editingEvent.id,
+        hostUid: user.uid,
+        hostName: userProfile.name || 'The host',
+        input: changes,
+      });
+      setEditingEventId(null);
+      toast.success('Event updated');
+    } catch (err: any) {
+      console.error('Failed to update event:', err);
+      toast.error(err?.message ?? 'Could not update event.');
     }
+  };
 
-    setNotifications(
-      notifications.map((n) =>
-        n.id === notificationId ? { ...n, actionable: false, read: true } : n
-      )
+  const handleDeleteEvent = async (eventId: string) => {
+    if (!user) return;
+    const target = events.find((e) => e.id === eventId);
+    if (!target) return;
+    if (target.hostId !== user.uid) {
+      toast.error('Only the host can delete this event.');
+      return;
+    }
+    if (!window.confirm(`Delete "${target.title}"? Attendees will be notified.`)) return;
+    try {
+      await deleteEventDoc({
+        eventId,
+        hostUid: user.uid,
+        hostName: userProfile.name || 'The host',
+      });
+      setSelectedEventId(null);
+      toast.success('Event deleted');
+    } catch (err: any) {
+      console.error('Failed to delete event:', err);
+      toast.error(err?.message ?? 'Could not delete event.');
+    }
+  };
+
+  const handleAcceptEventInvite = async (eventId: string, notificationId: string) => {
+    if (!user) return;
+    if (!attendingEventIds.includes(eventId)) {
+      try {
+        await joinEvent(eventId, user.uid);
+      } catch (err: any) {
+        console.error('Failed to accept event:', err);
+        toast.error(err?.message ?? 'Could not accept event.');
+        return;
+      }
+    }
+    deleteNotification(notificationId).catch((err) =>
+      console.error('Failed to remove notification:', err)
     );
   };
 
   const handleDeclineEventInvite = (notificationId: string) => {
-    setNotifications(
-      notifications.map((n) =>
-        n.id === notificationId ? { ...n, actionable: false, read: true } : n
-      )
+    deleteNotification(notificationId).catch((err) =>
+      console.error('Failed to remove notification:', err)
     );
   };
 
   const handleMarkAsRead = (notificationId: string) => {
-    setNotifications(
-      notifications.map((n) =>
-        n.id === notificationId ? { ...n, read: true } : n
-      )
+    markNotificationRead(notificationId).catch((err) =>
+      console.error('Failed to mark notification read:', err)
     );
   };
 
@@ -648,64 +627,82 @@ export default function App() {
         ? 'Good afternoon'
         : 'Good evening';
 
-  const handleSignUp = (email: string, password: string) => {
-    // Simulate account creation
-    toast.success('Account created successfully!');
-    setOnboardingScreen('profile-setup');
-  };
+  const handleSignUp = async (email: string, password: string) => {
+  try {
+    await signUpWithEmail(email, password, 'New User')
+  } catch (error) {
+    console.error('Sign up failed:', error)
+  }
+}
 
-  const handleLogin = (email: string, password: string) => {
-    // Simulate login
-    toast.success('Welcome back!');
-    setIsAuthenticated(true);
-    localStorage.setItem('selah_authenticated', 'true');
-
-    // For demo, use existing profile or create default
-    const existingProfile = localStorage.getItem('selah_profile');
-    if (existingProfile) {
-      setUserProfile(JSON.parse(existingProfile));
-    }
-    setOnboardingScreen('complete');
-  };
-
-  const handleSocialAuth = (provider: 'google' | 'apple') => {
-    const label = provider === 'google' ? 'Google' : 'Apple';
-    // Simulated OAuth: returning users (stored profile) sign straight in,
-    // new users continue to profile setup.
-    const existingProfile = localStorage.getItem('selah_profile');
-    if (existingProfile) {
-      setUserProfile(JSON.parse(existingProfile));
-      setIsAuthenticated(true);
-      localStorage.setItem('selah_authenticated', 'true');
-      toast.success(`Welcome back! Signed in with ${label}`);
-      setOnboardingScreen('complete');
+const handleLogin = async (email: string, password: string) => {
+  try {
+    const user = await signInWithEmail(email, password)
+    const snap = await getDoc(doc(db, 'users', user.uid))
+    setIsAuthenticated(true)
+    if (snap.exists()) {
+      setUserProfile(snap.data() as UserProfile)
+      setOnboardingScreen('complete')
     } else {
-      toast.success(`Connected with ${label}`);
-      setOnboardingScreen('profile-setup');
+      setOnboardingScreen('profile-setup')
     }
-  };
+    toast.success('Welcome back!')
+  } catch (error: any) {
+    console.error('Login failed:', error)
+    toast.error(error?.message ?? 'Login failed. Please try again.')
+  }
+}
+  const handleSocialAuth = async (provider: 'google' | 'apple') => {
+  try {
+    if (provider === 'google') {
+      await signInWithGoogle()
+    } else {
+      await signInWithApple()
+    }
+  } catch (error) {
+    console.error('Social sign in failed:', error)
+  }
+}
 
-  const handleSignOut = () => {
-    // Clear the session but keep the saved profile so signing back in
-    // (email or social) restores the account.
-    localStorage.removeItem('selah_authenticated');
-    setShowEditProfile(false);
-    setIsAuthenticated(false);
-    setOnboardingScreen('welcome');
-    toast.success('Signed out');
-  };
+  const handleSignOut = async () => {
+  try {
+    await signOut()
+    setShowEditProfile(false)
+    setOnboardingScreen('welcome')
+  } catch (error) {
+    console.error('Logout failed:', error)
+  }
+}
 
-  const handleCompleteProfileSetup = (profile: Omit<UserProfile, 'isPrivate'>) => {
+  const handleCompleteProfileSetup = async (profile: Omit<UserProfile, 'isPrivate'>) => {
     const fullProfile: UserProfile = {
       ...profile,
       isPrivate: false,
     };
-    setUserProfile(fullProfile);
-    setIsAuthenticated(true);
-    localStorage.setItem('selah_authenticated', 'true');
-    localStorage.setItem('selah_profile', JSON.stringify(fullProfile));
-    toast.success('Welcome to Selah!');
-    setOnboardingScreen('complete');
+
+    if (!user) {
+      toast.error('You must be signed in to complete setup.');
+      return;
+    }
+
+    try {
+      const existing = await getDoc(doc(db, 'users', user.uid));
+      const data = existing.data() ?? {};
+      const followers = Array.isArray(data.followers) ? data.followers : [];
+      const following = Array.isArray(data.following) ? data.following : [];
+      await setDoc(
+        doc(db, 'users', user.uid),
+        { ...fullProfile, followers, following },
+        { merge: true }
+      );
+      setUserProfile({ ...fullProfile, followers, following });
+      setIsAuthenticated(true);
+      toast.success('Welcome to Selah!');
+      setOnboardingScreen('complete');
+    } catch (error: any) {
+      console.error('Profile save failed:', error);
+      toast.error(error?.message ?? 'Could not save profile. Please try again.');
+    }
   };
 
   // Show onboarding flow if not authenticated
@@ -773,17 +770,57 @@ export default function App() {
 
       {/* Tab Content */}
       <main className="flex-1 overflow-y-auto pb-20">
-        {selectedEventId && selectedEvent ? (
+        {viewingFollowList ? (
+          <FollowListView
+            title={viewingFollowList === 'followers' ? 'Followers' : 'Following'}
+            users={(viewingFollowList === 'followers'
+              ? (userProfile.followers ?? [])
+              : (userProfile.following ?? [])
+            )
+              .map((uid) => allUsers[uid])
+              .filter((u): u is PublicUser => Boolean(u))}
+            onBack={() => setViewingFollowList(null)}
+            onViewProfile={(userId) => {
+              setViewingFollowList(null);
+              setViewingUserId(userId);
+            }}
+          />
+        ) : selectedEventId && selectedEvent ? (
           <EventDetailView
             event={selectedEvent}
             isAttending={attendingEventIds.includes(selectedEventId)}
             onBack={() => setSelectedEventId(null)}
             onToggleRSVP={handleToggleRSVP}
+            attendees={selectedEvent.attendees.map((uid) => {
+              if (uid === user?.uid) {
+                return { id: uid, name: userProfile.name || 'You', avatar: userProfile.avatar || 'ME', photo: userProfile.photo };
+              }
+              const u = allUsers[uid];
+              if (u) {
+                return { id: u.id, name: u.name, avatar: u.avatar, photo: u.photo };
+              }
+              if (uid === selectedEvent.hostId) {
+                return { id: uid, name: selectedEvent.hostName, avatar: selectedEvent.hostAvatar };
+              }
+              return { id: uid, name: 'Unknown user', avatar: '?' };
+            })}
+            onViewProfile={(userId) => {
+              if (userId === user?.uid) {
+                setSelectedEventId(null);
+                setActiveTab('profile');
+              } else if (allUsers[userId]) {
+                setSelectedEventId(null);
+                setViewingUserId(userId);
+              }
+            }}
+            isHost={!!user && selectedEvent.hostId === user.uid}
+            onEdit={() => setEditingEventId(selectedEvent.id)}
+            onDelete={() => handleDeleteEvent(selectedEvent.id)}
           />
-        ) : viewingUserId && mockUsers[viewingUserId] ? (
+        ) : viewingUserId && allUsers[viewingUserId] ? (
           <UserProfileView
             user={{
-              ...mockUsers[viewingUserId],
+              ...allUsers[viewingUserId],
               isFriend: friends.includes(viewingUserId),
             }}
             onBack={() => setViewingUserId(null)}
@@ -793,12 +830,14 @@ export default function App() {
         ) : selectedPostId && selectedDevotion ? (
           <PostDetailView
             devotion={selectedDevotion}
-            comments={currentComments}
+            comments={enrichedComments}
             onBack={() => setSelectedPostId(null)}
             onAddComment={handleAddComment}
             onDeleteComment={handleDeleteComment}
             onViewProfile={handleViewProfile}
             currentUserPhoto={userProfile.photo}
+            onToggleLike={handleToggleLike}
+            onToggleCommentLike={handleToggleCommentLike}
           />
         ) : activeTab === 'home' ? (
           <div className="p-4 space-y-5">
@@ -828,12 +867,16 @@ export default function App() {
             <div>
               <h2 className="text-lg text-foreground mb-3">Community Feed</h2>
               <DevotionFeed
-                devotions={devotions}
+                devotions={enrichedDevotions}
                 onOpenPost={handleOpenPost}
                 currentUserName={userProfile.name}
                 onDeletePost={handleDeleteDevotion}
                 onViewProfile={handleViewProfile}
+                onToggleLike={handleToggleLike}
               />
+              <p className="text-center text-xs text-muted-foreground py-6">
+                {devotions.length === 0 ? 'No posts yet' : "You've reached the end"}
+              </p>
             </div>
           </div>
         ) : activeTab === 'community' ? (
@@ -841,6 +884,7 @@ export default function App() {
             onViewProfile={handleViewProfile}
             friends={friends}
             onToggleFriend={handleToggleFriend}
+            users={Object.values(allUsers)}
           />
         ) : activeTab === 'events' ? (
           <EventsTab
@@ -853,10 +897,12 @@ export default function App() {
           <ProfileTab
             profile={userProfile}
             onEditProfile={() => setShowEditProfile(true)}
-            devotions={devotions.filter((d) => d.author === userProfile.name)}
+            devotions={enrichedDevotions.filter((d) => d.author === userProfile.name)}
             onOpenPost={handleOpenPost}
             onDeletePost={handleDeleteDevotion}
             onViewProfile={handleViewProfile}
+            onViewFollowList={setViewingFollowList}
+            onToggleLike={handleToggleLike}
           />
         )}
       </main>
@@ -945,6 +991,10 @@ export default function App() {
         <CreateDevotion
           onClose={() => setShowCreateDevotion(false)}
           onSubmit={handleCreateDevotion}
+          friends={friends
+            .map((uid) => allUsers[uid])
+            .filter((u): u is PublicUser => Boolean(u))
+            .map((u) => ({ id: u.id, name: u.name, avatar: u.avatar }))}
         />
       )}
 
@@ -963,6 +1013,19 @@ export default function App() {
         <CreateEvent
           onClose={() => setShowCreateEvent(false)}
           onSubmit={handleCreateEvent}
+          friends={friends
+            .map((uid) => allUsers[uid])
+            .filter((u): u is PublicUser => Boolean(u))
+            .map((u) => ({ id: u.id, name: u.name, avatar: u.avatar }))}
+        />
+      )}
+
+      {/* Edit Event Modal */}
+      {editingEvent && (
+        <EditEvent
+          event={editingEvent}
+          onClose={() => setEditingEventId(null)}
+          onSubmit={handleEditEvent}
         />
       )}
 
@@ -978,6 +1041,8 @@ export default function App() {
             setSelectedEventId(eventId);
             setActiveTab('events');
           }}
+          onAcceptFollowRequest={handleAcceptFollowRequest}
+          onDenyFollowRequest={handleDenyFollowRequest}
         />
       )}
     </div>

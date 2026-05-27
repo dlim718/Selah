@@ -1,18 +1,21 @@
-import { ArrowLeft, Heart, MessageCircle, Share2, BookOpen, Send, Users, Trash2, MapPin, Link2 } from 'lucide-react';
+import { ArrowLeft, Heart, MessageCircle, Share2, BookOpen, Send, Users, Trash2, MapPin, Link2, X, CornerDownRight } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Devotion, formatPostDate } from './DevotionCard';
 import { Comment } from './CommentsView';
 import { getLogType } from './logTypes';
+import { PhotoLightbox } from './PhotoLightbox';
 
 interface PostDetailViewProps {
   devotion: Devotion;
   comments: Comment[];
   onBack: () => void;
-  onAddComment: (text: string) => void;
+  onAddComment: (text: string, parentId?: string) => void;
   onDeleteComment?: (commentId: string) => void;
   onViewProfile?: (userId: string) => void;
   currentUserPhoto?: string;
+  onToggleLike?: (devotionId: string) => void;
+  onToggleCommentLike?: (commentId: string) => void;
 }
 
 export function PostDetailView({
@@ -23,22 +26,28 @@ export function PostDetailView({
   onDeleteComment,
   onViewProfile,
   currentUserPhoto,
+  onToggleLike,
+  onToggleCommentLike,
 }: PostDetailViewProps) {
-  const [isLiked, setIsLiked] = useState(devotion.isLiked || false);
-  const [likes, setLikes] = useState(devotion.likes);
+  const isLiked = devotion.isLiked || false;
+  const likes = devotion.likes;
   const [newComment, setNewComment] = useState('');
-  const [localComments, setLocalComments] = useState(comments);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [replyTo, setReplyTo] = useState<Comment | null>(null);
 
   const logType = getLogType(devotion.logType);
   const LogTypeIcon = logType.icon;
 
-  const handleLike = () => {
-    if (isLiked) {
-      setLikes(likes - 1);
-    } else {
-      setLikes(likes + 1);
+  const topLevelComments = comments.filter((c) => !c.parentId);
+  const repliesByParent: Record<string, Comment[]> = {};
+  comments.forEach((c) => {
+    if (c.parentId) {
+      (repliesByParent[c.parentId] ||= []).push(c);
     }
-    setIsLiked(!isLiked);
+  });
+
+  const handleLike = () => {
+    onToggleLike?.(devotion.id);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -47,44 +56,18 @@ export function PostDetailView({
       toast.error('Please enter a comment');
       return;
     }
-
-    const comment: Comment = {
-      id: Date.now().toString(),
-      author: 'You',
-      authorAvatar: 'ME',
-      authorPhoto: currentUserPhoto,
-      text: newComment.trim(),
-      timestamp: 'Just now',
-      likes: 0,
-      isLiked: false,
-    };
-
-    setLocalComments([...localComments, comment]);
-    onAddComment(newComment.trim());
+    onAddComment(newComment.trim(), replyTo?.id);
     setNewComment('');
-    toast.success('Comment added!');
+    setReplyTo(null);
   };
 
   const handleDeleteComment = (commentId: string) => {
     if (!window.confirm('Delete this comment?')) return;
-    setLocalComments(localComments.filter((c) => c.id !== commentId));
     onDeleteComment?.(commentId);
-    toast.success('Comment deleted');
   };
 
   const toggleCommentLike = (commentId: string) => {
-    setLocalComments(
-      localComments.map((comment) => {
-        if (comment.id === commentId) {
-          return {
-            ...comment,
-            isLiked: !comment.isLiked,
-            likes: comment.isLiked ? comment.likes - 1 : comment.likes + 1,
-          };
-        }
-        return comment;
-      })
-    );
+    onToggleCommentLike?.(commentId);
   };
 
   return (
@@ -183,16 +166,31 @@ export function PostDetailView({
           )}
 
           {devotion.photos && devotion.photos.length > 0 && (
-            <div className="space-y-2 mb-4">
+            <div className="flex gap-1.5 mb-4 flex-wrap">
               {devotion.photos.map((src, i) => (
-                <img
+                <button
                   key={i}
-                  src={src}
-                  alt={`Attachment ${i + 1}`}
-                  className="w-full rounded-lg border border-border"
-                />
+                  type="button"
+                  onClick={() => setLightboxIndex(i)}
+                  aria-label={`View photo ${i + 1}`}
+                  className="w-24 h-24 rounded-lg overflow-hidden border border-border active:opacity-80 transition-opacity"
+                >
+                  <img
+                    src={src}
+                    alt={`Attachment ${i + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                </button>
               ))}
             </div>
+          )}
+
+          {lightboxIndex !== null && devotion.photos && (
+            <PhotoLightbox
+              photos={devotion.photos}
+              initialIndex={lightboxIndex}
+              onClose={() => setLightboxIndex(null)}
+            />
           )}
 
           <div className="flex items-center gap-4 pt-3 border-t border-border">
@@ -207,7 +205,7 @@ export function PostDetailView({
             </button>
             <div className="flex items-center gap-2 text-muted-foreground">
               <MessageCircle className="w-5 h-5" />
-              <span className="text-sm">{localComments.length}</span>
+              <span className="text-sm">{comments.length}</span>
             </div>
             <button className="flex items-center gap-2 text-muted-foreground active:text-foreground transition-colors ml-auto">
               <Share2 className="w-5 h-5" />
@@ -218,10 +216,10 @@ export function PostDetailView({
         {/* Comments Section */}
         <div className="p-4">
           <h3 className="text-foreground mb-4">
-            Comments {localComments.length > 0 && `(${localComments.length})`}
+            Comments {comments.length > 0 && `(${comments.length})`}
           </h3>
 
-          {localComments.length === 0 ? (
+          {topLevelComments.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center px-6">
               <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-3">
                 <MessageCircle className="w-8 h-8 text-muted-foreground" />
@@ -233,54 +231,121 @@ export function PostDetailView({
             </div>
           ) : (
             <div className="space-y-4 pb-4">
-              {localComments.map((comment) => (
-                <div key={comment.id} className="flex gap-3">
-                  {comment.authorPhoto ? (
-                    <img
-                      src={comment.authorPhoto}
-                      alt={comment.author}
-                      className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-                    />
-                  ) : (
-                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs text-primary flex-shrink-0">
-                      {comment.authorAvatar}
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <div className="bg-secondary/50 rounded-lg p-3">
-                      <p className="text-sm font-medium text-card-foreground mb-1">
-                        {comment.author}
-                      </p>
-                      <p className="text-sm text-foreground">{comment.text}</p>
-                    </div>
-                    <div className="flex items-center gap-4 mt-2 px-1">
-                      <button
-                        onClick={() => toggleCommentLike(comment.id)}
-                        className={`flex items-center gap-1 text-xs transition-colors ${
-                          comment.isLiked
-                            ? 'text-destructive'
-                            : 'text-muted-foreground active:text-foreground'
-                        }`}
-                      >
-                        <Heart
-                          className={`w-3.5 h-3.5 ${comment.isLiked ? 'fill-current' : ''}`}
+              {topLevelComments.map((comment) => {
+                const replies = repliesByParent[comment.id] || [];
+                return (
+                  <div key={comment.id}>
+                    {/* Parent comment */}
+                    <div className="flex gap-3">
+                      {comment.authorPhoto ? (
+                        <img
+                          src={comment.authorPhoto}
+                          alt={comment.author}
+                          className="w-8 h-8 rounded-full object-cover flex-shrink-0"
                         />
-                        {comment.likes > 0 && <span>{comment.likes}</span>}
-                      </button>
-                      <span className="text-xs text-muted-foreground">{comment.timestamp}</span>
-                      {comment.author === 'You' && (
-                        <button
-                          onClick={() => handleDeleteComment(comment.id)}
-                          aria-label="Delete comment"
-                          className="ml-auto flex items-center gap-1 text-xs text-muted-foreground active:text-destructive transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                      ) : (
+                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs text-primary flex-shrink-0">
+                          {comment.authorAvatar}
+                        </div>
                       )}
+                      <div className="flex-1 min-w-0">
+                        <div className="bg-secondary/50 rounded-lg p-3">
+                          <p className="text-sm font-medium text-card-foreground mb-1">
+                            {comment.author}
+                          </p>
+                          <p className="text-sm text-foreground">{comment.text}</p>
+                        </div>
+                        <div className="flex items-center gap-4 mt-2 px-1">
+                          <button
+                            onClick={() => toggleCommentLike(comment.id)}
+                            className={`flex items-center gap-1 text-xs transition-colors ${
+                              comment.isLiked
+                                ? 'text-destructive'
+                                : 'text-muted-foreground active:text-foreground'
+                            }`}
+                          >
+                            <Heart
+                              className={`w-3.5 h-3.5 ${comment.isLiked ? 'fill-current' : ''}`}
+                            />
+                            {comment.likes > 0 && <span>{comment.likes}</span>}
+                          </button>
+                          <button
+                            onClick={() => setReplyTo(comment)}
+                            className="text-xs text-muted-foreground active:text-foreground transition-colors"
+                          >
+                            Reply
+                          </button>
+                          <span className="text-xs text-muted-foreground">{comment.timestamp}</span>
+                          {comment.author === 'You' && (
+                            <button
+                              onClick={() => handleDeleteComment(comment.id)}
+                              aria-label="Delete comment"
+                              className="ml-auto flex items-center gap-1 text-xs text-muted-foreground active:text-destructive transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </div>
+
+                    {/* Replies */}
+                    {replies.length > 0 && (
+                      <div className="ml-11 mt-3 space-y-3 border-l-2 border-border pl-3">
+                        {replies.map((reply) => (
+                          <div key={reply.id} className="flex gap-2">
+                            <CornerDownRight className="w-3.5 h-3.5 text-muted-foreground mt-2 flex-shrink-0" />
+                            {reply.authorPhoto ? (
+                              <img
+                                src={reply.authorPhoto}
+                                alt={reply.author}
+                                className="w-7 h-7 rounded-full object-cover flex-shrink-0"
+                              />
+                            ) : (
+                              <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-xs text-primary flex-shrink-0">
+                                {reply.authorAvatar}
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <div className="bg-secondary/30 rounded-lg p-2.5">
+                                <p className="text-xs font-medium text-card-foreground mb-0.5">
+                                  {reply.author}
+                                </p>
+                                <p className="text-sm text-foreground">{reply.text}</p>
+                              </div>
+                              <div className="flex items-center gap-3 mt-1.5 px-1">
+                                <button
+                                  onClick={() => toggleCommentLike(reply.id)}
+                                  className={`flex items-center gap-1 text-xs transition-colors ${
+                                    reply.isLiked
+                                      ? 'text-destructive'
+                                      : 'text-muted-foreground active:text-foreground'
+                                  }`}
+                                >
+                                  <Heart
+                                    className={`w-3 h-3 ${reply.isLiked ? 'fill-current' : ''}`}
+                                  />
+                                  {reply.likes > 0 && <span>{reply.likes}</span>}
+                                </button>
+                                <span className="text-xs text-muted-foreground">{reply.timestamp}</span>
+                                {reply.author === 'You' && (
+                                  <button
+                                    onClick={() => handleDeleteComment(reply.id)}
+                                    aria-label="Delete reply"
+                                    className="ml-auto flex items-center gap-1 text-xs text-muted-foreground active:text-destructive transition-colors"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -290,9 +355,24 @@ export function PostDetailView({
       </div>
 
       {/* Comment Input - Fixed at bottom */}
+      {replyTo && (
+        <div className="border-t border-border px-4 py-2 flex items-center gap-2 bg-secondary/30 flex-shrink-0">
+          <span className="text-xs text-muted-foreground">
+            Replying to <span className="text-foreground font-medium">{replyTo.author}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setReplyTo(null)}
+            aria-label="Cancel reply"
+            className="ml-auto text-muted-foreground active:text-foreground"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
       <form
         onSubmit={handleSubmit}
-        className="border-t border-border p-4 flex gap-3 flex-shrink-0 bg-card"
+        className={`${replyTo ? '' : 'border-t border-border'} p-4 flex gap-3 flex-shrink-0 bg-card`}
       >
         {currentUserPhoto ? (
           <img
@@ -309,7 +389,7 @@ export function PostDetailView({
           type="text"
           value={newComment}
           onChange={(e) => setNewComment(e.target.value)}
-          placeholder="Add a comment..."
+          placeholder={replyTo ? `Reply to ${replyTo.author}…` : 'Add a comment...'}
           className="flex-1 px-4 py-2 bg-input-background border border-border rounded-full focus:outline-none focus:ring-2 focus:ring-primary text-sm"
         />
         <button

@@ -1,12 +1,22 @@
-import { Users, UserPlus, UserCheck, Church, BookOpen, Heart, Search, X, Check, MapPin, Calendar } from 'lucide-react';
+import { Users, UserPlus, UserCheck, Church, Search, X, Check, MapPin, Calendar } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import type { LucideIcon } from 'lucide-react';
+
+export interface CommunityUser {
+  id: string;
+  name: string;
+  username: string;
+  avatar: string;
+  city: string;
+  bio: string;
+}
 
 interface CommunityTabProps {
   onViewProfile: (userId: string) => void;
   friends: string[];
   onToggleFriend: (userId: string) => void;
+  users: CommunityUser[];
 }
 
 interface Community {
@@ -21,7 +31,7 @@ interface Community {
   leader: string;
 }
 
-export function CommunityTab({ onViewProfile, friends, onToggleFriend }: CommunityTabProps) {
+export function CommunityTab({ onViewProfile, friends, onToggleFriend, users }: CommunityTabProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [joinedCommunities, setJoinedCommunities] = useState<string[]>([]);
@@ -42,22 +52,7 @@ export function CommunityTab({ onViewProfile, friends, onToggleFriend }: Communi
     toast.success(isJoined ? `Left ${name}` : `Joined ${name}`);
   };
 
-  // All users in the system (simulating a real user database)
-  const allUsers = [
-    { id: 'u1', name: 'Emily Chen', avatar: 'EC', mutualFriends: 3, username: 'emilyc', city: 'Nashville, TN', bio: 'Coffee lover ☕ | Following Jesus daily' },
-    { id: 'u2', name: 'James Wilson', avatar: 'JW', mutualFriends: 5, username: 'jwilson', city: 'Franklin, TN', bio: 'Husband | Dad | Servant' },
-    { id: 'u3', name: 'Rachel Green', avatar: 'RG', mutualFriends: 2, username: 'rachelg', city: 'Brentwood, TN', bio: 'Seeking Jesus in the everyday moments 🌿' },
-    { id: 'u4', name: 'Daniel Park', avatar: 'DP', mutualFriends: 4, username: 'dpark', city: 'Nashville, TN', bio: 'Designer | Worship Leader | Jesus Follower' },
-    { id: 'u5', name: 'John Martinez', avatar: 'JM', mutualFriends: 1, username: 'johnm', city: 'Nashville, TN', bio: 'Youth pastor spreading the Gospel' },
-    { id: 'u6', name: 'Lisa Kim', avatar: 'LK', mutualFriends: 6, username: 'lisakim', city: 'Murfreesboro, TN', bio: 'Worship leader | Prayer warrior' },
-    { id: 'u7', name: 'David Roberts', avatar: 'DR', mutualFriends: 2, username: 'droberts', city: 'Nashville, TN', bio: 'College ministry leader' },
-    { id: 'u8', name: 'Grace Sanders', avatar: 'GS', mutualFriends: 8, username: 'gracesanders', city: 'Franklin, TN', bio: 'Missionary | Writer | Speaker' },
-    { id: 'u9', name: 'Mark Thompson', avatar: 'MT', mutualFriends: 3, username: 'markthompson', city: 'Nashville, TN', bio: 'Bible teacher & encourager' },
-    { id: 'u10', name: 'Jennifer Lee', avatar: 'JL', mutualFriends: 4, username: 'jenniferlee', city: 'Brentwood, TN', bio: 'Mom | Blogger | Jesus follower' },
-    { id: 'u11', name: 'Samuel Brooks', avatar: 'SB', mutualFriends: 2, username: 'sambrooks', city: 'Nashville, TN', bio: 'Seminary student | Aspiring pastor' },
-    { id: 'u12', name: 'Amy Rodriguez', avatar: 'AR', mutualFriends: 5, username: 'amyrodriguez', city: 'Franklin, TN', bio: 'Small group leader | Intercessor' },
-  ];
-
+  const allUsers = users;
   const suggestedUsers = allUsers.slice(0, 4);
 
   const handleSearch = (query: string) => {
@@ -82,56 +77,7 @@ export function CommunityTab({ onViewProfile, friends, onToggleFriend }: Communi
         )
       : [];
 
-  const communities: Community[] = [
-    {
-      id: 'c1',
-      name: 'Grace Community Church',
-      type: 'Church',
-      members: 234,
-      location: 'Nashville, TN',
-      icon: Church,
-      description:
-        'A welcoming family of believers committed to worship, discipleship, and serving our city. We gather weekly for Sunday services and offer small groups throughout the week.',
-      meetingTime: 'Sundays at 9:00 AM & 11:00 AM',
-      leader: 'Pastor Mark Thompson',
-    },
-    {
-      id: 'c2',
-      name: 'Young Adults Ministry',
-      type: 'Ministry',
-      members: 58,
-      location: 'Nashville, TN',
-      icon: Users,
-      description:
-        'For college students and young professionals navigating faith, career, and community. Expect honest conversation, worship, and a lot of coffee.',
-      meetingTime: 'Thursdays at 7:00 PM',
-      leader: 'Lisa Kim',
-    },
-    {
-      id: 'c3',
-      name: 'Monday Morning Bible Study',
-      type: 'Bible Study',
-      members: 12,
-      location: 'Coffee House',
-      icon: BookOpen,
-      description:
-        'A small, focused group working verse-by-verse through the Gospel of John. Great for anyone wanting to start their week grounded in Scripture.',
-      meetingTime: 'Mondays at 6:30 AM',
-      leader: 'David Roberts',
-    },
-    {
-      id: 'c4',
-      name: 'College & Career Group',
-      type: 'Discipleship',
-      members: 24,
-      location: 'Downtown Campus',
-      icon: Heart,
-      description:
-        'Discipleship and mentorship for students and early-career adults. We pair newcomers with mentors and meet for study, prayer, and life-on-life community.',
-      meetingTime: 'Wednesdays at 7:30 PM',
-      leader: 'Grace Sanders',
-    },
-  ];
+  const communities: Community[] = [];
 
   const communityResults =
     searchMode === 'communities' && searchQuery.length > 0
@@ -330,18 +276,20 @@ export function CommunityTab({ onViewProfile, friends, onToggleFriend }: Communi
               {suggestedUsers.map((user) =>
                 renderUserRow(
                   user,
-                  `@${user.username} · ${user.mutualFriends} mutual friends`
+                  `@${user.username}${user.city ? ` · ${user.city}` : ''}`
                 )
               )}
             </div>
           </div>
 
-          <div>
-            <h2 className="text-lg mb-3 text-foreground">Communities</h2>
-            <div className="space-y-2">
-              {communities.map(renderCommunityCard)}
+          {communities.length > 0 && (
+            <div>
+              <h2 className="text-lg mb-3 text-foreground">Communities</h2>
+              <div className="space-y-2">
+                {communities.map(renderCommunityCard)}
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
 

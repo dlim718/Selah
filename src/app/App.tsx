@@ -22,7 +22,7 @@ import { Comment } from './components/CommentsView';
 import { SelahLogo } from './components/SelahLogo';
 import { Devotion } from './components/DevotionCard';
 import { Toaster, toast } from 'sonner';
-import { useAuthUser, signInWithGoogle, signInWithApple, signInWithEmail, signUpWithEmail, signOut, listAllUsers, followUser, unfollowUser, requestFollow, acceptFollowRequest, denyFollowRequest } from '../lib/auth';
+import { useAuthUser, signInWithGoogle, signInWithApple, signInWithEmail, signUpWithEmail, signOut, subscribeAllUsers, followUser, unfollowUser, requestFollow, acceptFollowRequest, denyFollowRequest } from '../lib/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import {
@@ -61,6 +61,7 @@ import {
 import { EditEvent } from './components/EditEvent';
 import { EditDevotion } from './components/EditDevotion';
 import { VerseOfTheDay } from './components/VerseOfTheDay';
+import { BibleReaderProvider } from './components/BibleReader';
 
 type OnboardingScreen = 'welcome' | 'auth' | 'signup' | 'login' | 'profile-setup' | 'complete';
 
@@ -138,41 +139,32 @@ const [userProfile, setUserProfile] = useState<UserProfile>(emptyProfile);
       setAllUsers({});
       return;
     }
-    let cancelled = false;
-    (async () => {
-      try {
-        const list = await listAllUsers();
-        if (cancelled) return;
-        const byId: Record<string, PublicUser> = {};
-        list.forEach((u: any) => {
-          if (u.uid === user.uid) return;
-          byId[u.uid] = {
-            id: u.uid,
-            name: u.name ?? 'Unknown',
-            username: u.username ?? '',
-            avatar: u.avatar ?? (u.name ? u.name.slice(0, 1).toUpperCase() : '?'),
-            photo: u.photo || undefined,
-            city: u.city ?? '',
-            instagram: u.instagram ?? '',
-            favoriteVerse: u.favoriteVerse ?? '',
-            bio: u.bio ?? '',
-            isPrivate: u.isPrivate ?? false,
-            isFriend: false,
-            streak: 0,
-            totalDevotions: 0,
-            recentDevotions: [],
-            followers: Array.isArray(u.followers) ? u.followers : [],
-            following: Array.isArray(u.following) ? u.following : [],
-          };
-        });
-        setAllUsers(byId);
-      } catch (err) {
-        console.error('Failed to load users:', err);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    const unsub = subscribeAllUsers((list) => {
+      const byId: Record<string, PublicUser> = {};
+      list.forEach((u: any) => {
+        if (u.uid === user.uid) return;
+        byId[u.uid] = {
+          id: u.uid,
+          name: u.name ?? 'Unknown',
+          username: u.username ?? '',
+          avatar: u.avatar ?? (u.name ? u.name.slice(0, 1).toUpperCase() : '?'),
+          photo: u.photo || undefined,
+          city: u.city ?? '',
+          instagram: u.instagram ?? '',
+          favoriteVerse: u.favoriteVerse ?? '',
+          bio: u.bio ?? '',
+          isPrivate: u.isPrivate ?? false,
+          isFriend: false,
+          streak: 0,
+          totalDevotions: 0,
+          recentDevotions: [],
+          followers: Array.isArray(u.followers) ? u.followers : [],
+          following: Array.isArray(u.following) ? u.following : [],
+        };
+      });
+      setAllUsers(byId);
+    });
+    return () => unsub();
   }, [isAuthenticated, user]);
 
   const [events, setEvents] = useState<BibleStudyEvent[]>([]);
@@ -854,6 +846,7 @@ const handleLogin = async (email: string, password: string) => {
   }
 
   return (
+    <BibleReaderProvider>
     <div className="h-screen max-w-md mx-auto app-bg flex flex-col overflow-hidden relative">
       <Toaster position="top-center" />
 
@@ -1018,6 +1011,7 @@ const handleLogin = async (email: string, password: string) => {
           <ProfileTab
             profile={userProfile}
             onEditProfile={() => setShowEditProfile(true)}
+            onSignOut={handleSignOut}
             devotions={enrichedDevotions.filter((d) => d.author === userProfile.name)}
             onOpenPost={handleOpenPost}
             onDeletePost={handleDeleteDevotion}
@@ -1188,5 +1182,6 @@ const handleLogin = async (email: string, password: string) => {
         />
       )}
     </div>
+    </BibleReaderProvider>
   );
 }

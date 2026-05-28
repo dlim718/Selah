@@ -1,9 +1,9 @@
-import { Settings, BookOpen, Calendar, MapPin, Instagram, Flame, ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { BookOpen, ChevronDown, Flame, Instagram, LogOut, MapPin, Settings, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { UserProfile } from './EditProfile';
 import { DevotionFeed } from './DevotionFeed';
-import { Devotion, formatPostDate } from './DevotionCard';
-import { getLogType } from './logTypes';
+import { Devotion } from './DevotionCard';
+import { LOG_TYPES, LogType } from './logTypes';
 
 /**
  * Extract the Bible book from a scripture reference, e.g.
@@ -26,27 +26,10 @@ function getBibleBook(reference: string): string {
   return parts.join(' ') || reference.trim();
 }
 
-/**
- * Extract chapter and verse from a scripture reference for sorting, e.g.
- * "John 3:16" -> { chapter: 3, verse: 16 }, "Matthew 5-7" -> { chapter: 5, verse: 0 },
- * "1 John 2:3" -> { chapter: 2, verse: 3 }.
- */
-function getChapterVerse(reference: string): { chapter: number; verse: number } {
-  const tokens = reference.trim().split(/\s+/);
-  let i = 0;
-  if (/^[1-3]$/.test(tokens[0])) i = 1; // skip ordinal book prefix
-  for (; i < tokens.length; i++) {
-    if (/\d/.test(tokens[i])) break; // first token with chapter/verse
-  }
-  const cv = tokens[i] || '';
-  const chapter = parseInt(cv.match(/\d+/)?.[0] ?? '0', 10);
-  const verse = parseInt(cv.match(/:(\d+)/)?.[1] ?? '0', 10);
-  return { chapter, verse };
-}
-
 interface ProfileTabProps {
   profile: UserProfile;
   onEditProfile: () => void;
+  onSignOut: () => void;
   devotions: Devotion[];
   onOpenPost: (devotionId: string) => void;
   onDeletePost: (devotionId: string) => void;
@@ -58,6 +41,7 @@ interface ProfileTabProps {
 export function ProfileTab({
   profile,
   onEditProfile,
+  onSignOut,
   devotions,
   onOpenPost,
   onDeletePost,
@@ -70,24 +54,53 @@ export function ProfileTab({
     following: profile.following?.length ?? 0,
   };
 
-  const [selectedBook, setSelectedBook] = useState('');
-  const [browseOpen, setBrowseOpen] = useState(false);
+  const INITIAL_FEED_COUNT = 3;
+  const FEED_LOAD_STEP = 5;
+  const [visibleFeedCount, setVisibleFeedCount] = useState(INITIAL_FEED_COUNT);
+  const [bookFilter, setBookFilter] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState<LogType | null>(null);
+  const [bookFilterOpen, setBookFilterOpen] = useState(false);
+  const [typeFilterOpen, setTypeFilterOpen] = useState(false);
 
-  const bookCounts = devotions.reduce<Record<string, number>>((acc, d) => {
+  // Each facet's counts respect the OTHER active filter so the dropdown only
+  // offers options that will actually return results.
+  const devotionsForBookFacet = typeFilter
+    ? devotions.filter((d) => d.logType === typeFilter)
+    : devotions;
+  const bookCounts = devotionsForBookFacet.reduce<Record<string, number>>((acc, d) => {
     const book = getBibleBook(d.scripture);
     if (book) acc[book] = (acc[book] || 0) + 1;
     return acc;
   }, {});
   const books = Object.keys(bookCounts).sort((a, b) => a.localeCompare(b));
-  const bookLogs = selectedBook
-    ? devotions
-        .filter((d) => getBibleBook(d.scripture) === selectedBook)
-        .sort((a, b) => {
-          const ca = getChapterVerse(a.scripture);
-          const cb = getChapterVerse(b.scripture);
-          return ca.chapter - cb.chapter || ca.verse - cb.verse;
-        })
-    : [];
+
+  const devotionsForTypeFacet = bookFilter
+    ? devotions.filter((d) => getBibleBook(d.scripture) === bookFilter)
+    : devotions;
+  const typeCounts = devotionsForTypeFacet.reduce<Partial<Record<LogType, number>>>(
+    (acc, d) => {
+      if (d.logType) acc[d.logType] = (acc[d.logType] ?? 0) + 1;
+      return acc;
+    },
+    {},
+  );
+  const availableTypes = LOG_TYPES.filter((t) => (typeCounts[t.id] ?? 0) > 0);
+
+  const filteredDevotions = devotions.filter(
+    (d) =>
+      (!bookFilter || getBibleBook(d.scripture) === bookFilter) &&
+      (!typeFilter || d.logType === typeFilter),
+  );
+
+  // Reset pagination whenever a filter changes so a long original feed
+  // doesn't leave "Show more" pre-tapped for a small filtered list.
+  useEffect(() => {
+    setVisibleFeedCount(INITIAL_FEED_COUNT);
+  }, [bookFilter, typeFilter]);
+
+  const typeLabel = typeFilter
+    ? LOG_TYPES.find((t) => t.id === typeFilter)?.label ?? 'All types'
+    : 'All types';
 
   const toLocalISO = (d: Date) => {
     const y = d.getFullYear();
@@ -133,11 +146,6 @@ export function ProfileTab({
       }
     }
   }
-
-  const stats = [
-    { label: 'Total Logs', value: devotions.length, icon: BookOpen },
-    { label: 'Days Active', value: daysActive, icon: Calendar },
-  ];
 
   return (
     <div className="space-y-4">
@@ -225,136 +233,6 @@ export function ProfileTab({
       </div>
 
       <div className="px-4 space-y-4">
-        {/* Stats Grid */}
-        <div className="grid grid-cols-2 gap-3">
-          {stats.map((stat, i) => {
-            const Icon = stat.icon;
-            return (
-              <div
-                key={i}
-                className="bg-gradient-to-br from-card to-secondary/30 border border-border rounded-xl p-3.5 flex items-center gap-3"
-              >
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                  <Icon className="w-5 h-5 text-primary" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xl font-semibold text-foreground leading-none">{stat.value}</p>
-                  <p className="text-[11px] text-muted-foreground mt-1 leading-tight">{stat.label}</p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Browse logs by Bible book */}
-        <div className="bg-card border border-border rounded-xl">
-          <button
-            type="button"
-            onClick={() => {
-              if (books.length === 0) return;
-              setBrowseOpen((v) => !v);
-            }}
-            disabled={books.length === 0}
-            className="w-full flex items-center justify-between p-4 disabled:cursor-default"
-          >
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                <BookOpen className="w-4 h-4 text-primary" />
-              </div>
-              <h3 className="text-foreground">Browse by Book</h3>
-            </div>
-            <div className="flex items-center gap-2">
-              {books.length > 0 ? (
-                <>
-                  <span className="text-xs text-muted-foreground">
-                    {books.length} {books.length === 1 ? 'book' : 'books'}
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-muted-foreground transition-transform ${
-                      browseOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </>
-              ) : (
-                <span className="text-xs text-muted-foreground italic">no logs yet</span>
-              )}
-            </div>
-          </button>
-
-          {browseOpen && books.length > 0 && (
-            <div className="px-4 pb-4 border-t border-border/60 pt-3">
-              <div className="-mx-4 px-4">
-                <div
-                  className="flex gap-1.5 overflow-x-auto pb-1 [&::-webkit-scrollbar]:hidden"
-                  style={{ scrollbarWidth: 'none' }}
-                >
-                  {books.map((book) => {
-                    const isSel = selectedBook === book;
-                    return (
-                      <button
-                        key={book}
-                        type="button"
-                        onClick={() => setSelectedBook(isSel ? '' : book)}
-                        className={`flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex-shrink-0 border ${
-                          isSel
-                            ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-secondary/40 text-card-foreground border-border active:bg-secondary/70'
-                        }`}
-                      >
-                        <span>{book}</span>
-                        <span
-                          className={`text-[10px] min-w-[18px] text-center px-1 py-0.5 rounded-full ${
-                            isSel ? 'bg-primary-foreground/25' : 'bg-card'
-                          }`}
-                        >
-                          {bookCounts[book]}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {selectedBook ? (
-                <div className="mt-3 space-y-1 max-h-56 overflow-y-auto">
-                  {bookLogs.map((d) => {
-                    const lt = getLogType(d.logType);
-                    const LtIcon = lt.icon;
-                    return (
-                      <button
-                        key={d.id}
-                        onClick={() => onOpenPost(d.id)}
-                        className="w-full text-left flex items-center gap-3 p-2 rounded-lg active:bg-secondary/50 transition-colors"
-                      >
-                        <div
-                          className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                          style={{
-                            backgroundColor: `${lt.color}1f`,
-                            color: lt.color,
-                          }}
-                        >
-                          <LtIcon className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm text-foreground truncate">{d.scripture}</p>
-                          <p className="text-xs text-muted-foreground truncate">{lt.label}</p>
-                        </div>
-                        <span className="text-xs text-muted-foreground flex-shrink-0 ml-2">
-                          {formatPostDate(d.date) ?? d.timestamp}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground italic mt-3 text-center">
-                  Tap a book to see your logs
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
         {/* Weekly Progress */}
         {(() => {
           const today = new Date();
@@ -419,7 +297,176 @@ export function ProfileTab({
 
         {/* Your Feed */}
         <div>
-          <h3 className="text-foreground mb-1">Your Feed</h3>
+          <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+            <h3 className="text-foreground">
+              Your Feed
+              {daysActive > 0 && (
+                <span className="text-sm font-normal text-muted-foreground ml-1.5">
+                  · {daysActive} {daysActive === 1 ? 'day' : 'days'} active
+                </span>
+              )}
+            </h3>
+            {devotions.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                {books.length > 0 && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBookFilterOpen((v) => !v);
+                        setTypeFilterOpen(false);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-secondary/50 border border-border rounded-full text-xs font-medium text-card-foreground active:bg-secondary/70 transition-colors"
+                    >
+                      <span>{bookFilter ?? 'All books'}</span>
+                      <ChevronDown
+                        className={`w-3 h-3 transition-transform ${
+                          bookFilterOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {bookFilterOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-20"
+                          onClick={() => setBookFilterOpen(false)}
+                        />
+                        <div className="absolute right-0 top-full mt-1 z-30 bg-card border border-border rounded-lg shadow-lg max-h-64 overflow-y-auto min-w-[180px]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBookFilter(null);
+                              setBookFilterOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between active:bg-secondary/40 ${
+                              bookFilter === null
+                                ? 'text-primary font-medium'
+                                : 'text-card-foreground'
+                            }`}
+                          >
+                            <span>All books</span>
+                            <span className="text-xs text-muted-foreground ml-2">
+                              {devotionsForBookFacet.length}
+                            </span>
+                          </button>
+                          <div className="h-px bg-border" />
+                          {books.map((b) => (
+                            <button
+                              key={b}
+                              type="button"
+                              onClick={() => {
+                                setBookFilter(b);
+                                setBookFilterOpen(false);
+                              }}
+                              className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between active:bg-secondary/40 ${
+                                bookFilter === b
+                                  ? 'text-primary font-medium'
+                                  : 'text-card-foreground'
+                              }`}
+                            >
+                              <span>{b}</span>
+                              <span className="text-xs text-muted-foreground ml-2">
+                                {bookCounts[b]}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+                {availableTypes.length > 0 && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTypeFilterOpen((v) => !v);
+                        setBookFilterOpen(false);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-secondary/50 border border-border rounded-full text-xs font-medium text-card-foreground active:bg-secondary/70 transition-colors"
+                    >
+                      <span>{typeLabel}</span>
+                      <ChevronDown
+                        className={`w-3 h-3 transition-transform ${
+                          typeFilterOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {typeFilterOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-20"
+                          onClick={() => setTypeFilterOpen(false)}
+                        />
+                        <div className="absolute right-0 top-full mt-1 z-30 bg-card border border-border rounded-lg shadow-lg max-h-64 overflow-y-auto min-w-[180px]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTypeFilter(null);
+                              setTypeFilterOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between active:bg-secondary/40 ${
+                              typeFilter === null
+                                ? 'text-primary font-medium'
+                                : 'text-card-foreground'
+                            }`}
+                          >
+                            <span>All types</span>
+                            <span className="text-xs text-muted-foreground ml-2">
+                              {devotionsForTypeFacet.length}
+                            </span>
+                          </button>
+                          <div className="h-px bg-border" />
+                          {availableTypes.map((t) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => {
+                                setTypeFilter(t.id);
+                                setTypeFilterOpen(false);
+                              }}
+                              className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between active:bg-secondary/40 ${
+                                typeFilter === t.id
+                                  ? 'text-primary font-medium'
+                                  : 'text-card-foreground'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2">
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full"
+                                  style={{ backgroundColor: t.color }}
+                                />
+                                {t.label}
+                              </span>
+                              <span className="text-xs text-muted-foreground ml-2">
+                                {typeCounts[t.id]}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+                {(bookFilter || typeFilter) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBookFilter(null);
+                      setTypeFilter(null);
+                      setBookFilterOpen(false);
+                      setTypeFilterOpen(false);
+                    }}
+                    aria-label="Clear filters"
+                    className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-muted-foreground active:text-foreground transition-colors"
+                  >
+                    <X className="w-3 h-3" />
+                    Clear
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
           {devotions.length === 0 ? (
             <div className="bg-card border border-border rounded-lg p-8 text-center">
               <BookOpen className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
@@ -428,17 +475,59 @@ export function ProfileTab({
                 Your devotions, sermon notes, and other logs will appear here
               </p>
             </div>
+          ) : filteredDevotions.length === 0 ? (
+            <div className="bg-card border border-border rounded-lg p-6 text-center">
+              <p className="text-sm text-muted-foreground">
+                No logs match these filters.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setBookFilter(null);
+                  setTypeFilter(null);
+                }}
+                className="text-xs text-primary mt-1 active:opacity-70"
+              >
+                Clear filters
+              </button>
+            </div>
           ) : (
-            <DevotionFeed
-              devotions={devotions}
-              onOpenPost={onOpenPost}
-              currentUserName={profile.name}
-              onDeletePost={onDeletePost}
-              onViewProfile={onViewProfile}
-              onToggleLike={onToggleLike}
-            />
+            <>
+              <DevotionFeed
+                devotions={filteredDevotions.slice(0, visibleFeedCount)}
+                onOpenPost={onOpenPost}
+                currentUserName={profile.name}
+                onDeletePost={onDeletePost}
+                onViewProfile={onViewProfile}
+                onToggleLike={onToggleLike}
+              />
+              {visibleFeedCount < filteredDevotions.length && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVisibleFeedCount((n) =>
+                      Math.min(n + FEED_LOAD_STEP, filteredDevotions.length),
+                    )
+                  }
+                  className="w-full mt-3 px-4 py-2.5 text-sm font-medium text-primary bg-card border border-border rounded-lg active:opacity-70 transition-opacity"
+                >
+                  Show more ({filteredDevotions.length - visibleFeedCount} remaining)
+                </button>
+              )}
+            </>
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm('Sign out of Selah?')) onSignOut();
+          }}
+          className="w-full flex items-center justify-center gap-2 px-4 py-3 mt-2 text-sm text-muted-foreground active:text-destructive transition-colors"
+        >
+          <LogOut className="w-4 h-4" />
+          Sign Out
+        </button>
       </div>
     </div>
   );

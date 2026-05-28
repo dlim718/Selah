@@ -1,4 +1,5 @@
 import { ArrowLeft, Heart, MessageCircle, Share2, BookOpen, Send, Trash2, Pencil, MapPin, Link2, X, CornerDownRight } from 'lucide-react';
+import { useBibleReader } from './BibleReader';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Devotion, formatPostDate } from './DevotionCard';
@@ -33,6 +34,7 @@ export function PostDetailView({
   onEdit,
 }: PostDetailViewProps) {
   const isLiked = devotion.isLiked || false;
+  const { openScripture } = useBibleReader();
   const likes = devotion.likes;
   const [newComment, setNewComment] = useState('');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -131,12 +133,19 @@ export function PostDetailView({
             </span>
           </div>
 
-          <div className="mb-3 p-3 bg-secondary/50 rounded-md border-l-4 border-primary">
-            <div className="flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-primary flex-shrink-0" />
-              <p className="text-sm font-medium text-primary">{devotion.scripture}</p>
-            </div>
-          </div>
+          {devotion.scripture && (
+            <button
+              type="button"
+              onClick={() => openScripture(devotion.scripture)}
+              className="w-full text-left mb-3 p-3 bg-secondary/50 rounded-md border-l-4 border-primary active:bg-secondary/70 transition-colors"
+              aria-label={`Read ${devotion.scripture} in the Bible`}
+            >
+              <div className="flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-primary flex-shrink-0" />
+                <p className="text-sm font-medium text-primary">{devotion.scripture}</p>
+              </div>
+            </button>
+          )}
 
           {(devotion.location || (devotion.taggedFriends && devotion.taggedFriends.length > 0)) && (
             <div className="flex flex-wrap items-center gap-1.5 mb-4">

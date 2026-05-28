@@ -2,6 +2,7 @@ import { Heart, MessageCircle, BookOpen, Pencil, Trash2, MapPin, Link2 } from 'l
 import { useState } from 'react';
 import { getLogType, LogType } from './logTypes';
 import { PhotoLightbox } from './PhotoLightbox';
+import { useBibleReader } from './BibleReader';
 
 /**
  * Format an ISO date (yyyy-mm-dd) as "May 18, 2026".
@@ -66,6 +67,7 @@ export function DevotionCard({
   const isAuthor = !!currentUserName && devotion.author === currentUserName;
   const canDelete = !!onDelete && isAuthor;
   const canEdit = !!onEdit && isAuthor;
+  const { openScripture } = useBibleReader();
 
   const logType = getLogType(devotion.logType);
   const LogTypeIcon = logType.icon;
@@ -137,12 +139,22 @@ export function DevotionCard({
         </span>
       </div>
 
-      <div className="bg-primary/5 border-l-2 border-primary/50 rounded-r-md px-3 py-2 mb-3">
-        <div className="flex items-center gap-1.5">
-          <BookOpen className="w-3.5 h-3.5 text-primary flex-shrink-0" />
-          <p className="text-sm font-semibold text-primary truncate">{devotion.scripture}</p>
-        </div>
-      </div>
+      {devotion.scripture && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            openScripture(devotion.scripture);
+          }}
+          className="w-full text-left bg-primary/5 border-l-2 border-primary/50 rounded-r-md px-3 py-2 mb-3 active:bg-primary/10 transition-colors"
+          aria-label={`Read ${devotion.scripture} in the Bible`}
+        >
+          <div className="flex items-center gap-1.5">
+            <BookOpen className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+            <p className="text-sm font-semibold text-primary truncate">{devotion.scripture}</p>
+          </div>
+        </button>
+      )}
 
       {(devotion.location || (devotion.taggedFriends && devotion.taggedFriends.length > 0)) && (
         <div className="flex flex-wrap items-center gap-1.5 mb-3">

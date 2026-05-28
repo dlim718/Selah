@@ -89,6 +89,59 @@ export function buildReference(
   return `${book} ${chapter}:${verse}`;
 }
 
+export interface ParsedReference {
+  book: (typeof BIBLE_BOOKS)[number];
+  chapter: number;
+  /** Start of the verse range, if the reference includes a verse. */
+  verseStart?: number;
+  /** End of the verse range, if a range was specified. */
+  verseEnd?: number;
+}
+
+/**
+ * Parse a canonical reference like "John 3:16", "John 3:16-18", "1 John 2:3",
+ * or "Matthew 5" into its parts. Returns null if it doesn't match a known
+ * book. The book name is matched against BIBLE_BOOKS (canonical capitalization).
+ */
+export function parseReference(reference: string): ParsedReference | null {
+  const trimmed = reference.trim().replace(/\s+/g, ' ');
+  // Greedy book match: everything before the first chapter number.
+  const m = trimmed.match(/^(.+?)\s+(\d+)(?:[:.](\d+)(?:-(\d+))?)?$/);
+  if (!m) return null;
+  const book = m[1];
+  if (!(BIBLE_BOOKS as readonly string[]).includes(book)) return null;
+  return {
+    book: book as (typeof BIBLE_BOOKS)[number],
+    chapter: parseInt(m[2], 10),
+    verseStart: m[3] ? parseInt(m[3], 10) : undefined,
+    verseEnd: m[4] ? parseInt(m[4], 10) : undefined,
+  };
+}
+
+/** Step to the next chapter, wrapping to the next book at the end of one. */
+export function nextChapter(
+  book: (typeof BIBLE_BOOKS)[number],
+  chapter: number,
+): { book: (typeof BIBLE_BOOKS)[number]; chapter: number } | null {
+  const max = BOOK_CHAPTERS[book];
+  if (chapter < max) return { book, chapter: chapter + 1 };
+  const idx = BIBLE_BOOKS.indexOf(book);
+  if (idx === -1 || idx === BIBLE_BOOKS.length - 1) return null;
+  return { book: BIBLE_BOOKS[idx + 1], chapter: 1 };
+}
+
+/** Step to the previous chapter, wrapping to the last chapter of the prior book. */
+export function prevChapter(
+  book: (typeof BIBLE_BOOKS)[number],
+  chapter: number,
+): { book: (typeof BIBLE_BOOKS)[number]; chapter: number } | null {
+  if (chapter > 1) return { book, chapter: chapter - 1 };
+  const idx = BIBLE_BOOKS.indexOf(book);
+  if (idx <= 0) return null;
+  const prev = BIBLE_BOOKS[idx - 1];
+  return { book: prev, chapter: BOOK_CHAPTERS[prev] };
+}
+
 /**
  * Curated rotation of well-known passages for the home-screen "Verse of the
  * Day". We pick by day-of-year so every user sees the same verse on the same

@@ -6,6 +6,7 @@ import {
   todayKey,
   verseOfTheDayReference,
 } from '../../lib/bible';
+import { useBibleReader } from './BibleReader';
 
 const STORAGE_KEY = 'selah.verseOfTheDay';
 
@@ -41,6 +42,7 @@ function writeCache(entry: CachedVerse) {
 export function VerseOfTheDay() {
   const reference = verseOfTheDayReference();
   const day = todayKey();
+  const { openScripture } = useBibleReader();
 
   const [passage, setPassage] = useState<BiblePassage | null>(() => {
     const cached = readCache();
@@ -76,8 +78,10 @@ export function VerseOfTheDay() {
     };
   }, [day, reference, passage]);
 
-  return (
-    <div className="rounded-2xl bg-card border border-border p-4">
+  const cardClasses = 'rounded-2xl bg-card border border-border p-4';
+
+  const body = (
+    <>
       <div className="flex items-center gap-1.5 mb-1.5">
         <BookOpen className="w-3.5 h-3.5 text-primary" />
         <p className="text-[11px] uppercase tracking-[0.15em] text-primary">
@@ -103,6 +107,21 @@ export function VerseOfTheDay() {
           <p className="text-xs text-muted-foreground">— {reference}</p>
         </>
       )}
-    </div>
+    </>
+  );
+
+  if (!passage) {
+    return <div className={cardClasses}>{body}</div>;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => openScripture(reference)}
+      aria-label={`Read ${reference} in the Bible`}
+      className={`${cardClasses} w-full text-left active:opacity-80 transition-opacity`}
+    >
+      {body}
+    </button>
   );
 }

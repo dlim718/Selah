@@ -1,8 +1,9 @@
-import { X, Send, Calendar, Tag, FileText, ImagePlus, MapPin, Check, Plus, Loader2 } from 'lucide-react';
+import { X, Send, Calendar, Tag, FileText, ImagePlus, MapPin, Check, Plus, Loader2, Maximize2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { LOG_TYPES, LogType } from './logTypes';
 import { ScriptureSelector } from './ScriptureSelector';
+import { FullscreenNotes } from './FullscreenNotes';
 import { Devotion } from './DevotionCard';
 import { UpdateDevotionInput } from '../../lib/devotions';
 import { deleteDevotionPhoto, uploadDevotionPhoto } from '../../lib/photos';
@@ -37,6 +38,7 @@ export function EditDevotion({ devotion, onClose, onSubmit, friends, uid }: Edit
   const [processingPhotos, setProcessingPhotos] = useState(0);
   const [showFriendSelector, setShowFriendSelector] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [notesFullscreen, setNotesFullscreen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Friends list might not include people who were tagged at create time but
@@ -92,7 +94,8 @@ export function EditDevotion({ devotion, onClose, onSubmit, friends, uid }: Edit
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!scripture.trim()) {
+    const scriptureOptional = logType === 'quiet-time' || logType === 'prayer-time';
+    if (!scriptureOptional && !scripture.trim()) {
       toast.error('Pick a Bible verse for this entry');
       return;
     }
@@ -138,6 +141,16 @@ export function EditDevotion({ devotion, onClose, onSubmit, friends, uid }: Edit
   const logTypeMeta = LOG_TYPES.find((t) => t.id === logType);
 
   return (
+    <>
+    {notesFullscreen && (
+      <FullscreenNotes
+        title={logType === 'sermon-notes' ? 'Sermon Notes' : 'Notes & Reflection'}
+        value={reflection}
+        placeholder="Share what God revealed to you today..."
+        onChange={setReflection}
+        onDone={() => setNotesFullscreen(false)}
+      />
+    )}
     <div className="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center z-50">
       <div className="bg-card rounded-t-2xl sm:rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto animate-in slide-in-from-bottom sm:slide-in-from-bottom-0">
         <div className="flex items-center justify-between p-4 border-b border-border sticky top-0 bg-card rounded-t-2xl sm:rounded-t-lg z-10">
@@ -169,7 +182,12 @@ export function EditDevotion({ devotion, onClose, onSubmit, friends, uid }: Edit
           </div>
 
           <div>
-            <label className="block mb-2 text-card-foreground text-sm">Scripture Reference</label>
+            <label className="block mb-2 text-card-foreground text-sm">
+              Scripture Reference
+              {(logType === 'quiet-time' || logType === 'prayer-time') && (
+                <span className="text-muted-foreground"> (Optional)</span>
+              )}
+            </label>
             <ScriptureSelector value={scripture} onChange={setScripture} />
           </div>
 
@@ -272,14 +290,14 @@ export function EditDevotion({ devotion, onClose, onSubmit, friends, uid }: Edit
           </div>
 
           <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
-            <div className="flex items-center gap-2 mb-1">
-              <FileText className="w-4 h-4 text-primary" />
-              <label
-                htmlFor="edit-reflection"
-                className="text-card-foreground text-sm font-medium"
-              >
-                {logType === 'sermon-notes' ? 'Sermon Notes' : 'Notes & Reflection'}
-              </label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-primary" />
+                <span className="text-card-foreground text-sm font-medium">
+                  {logType === 'sermon-notes' ? 'Sermon Notes' : 'Notes & Reflection'}
+                </span>
+              </div>
+              <Maximize2 className="w-4 h-4 text-muted-foreground" />
             </div>
             <p className="text-xs text-muted-foreground mb-3">
               Capture what stood out and what God revealed to you.
@@ -288,9 +306,15 @@ export function EditDevotion({ devotion, onClose, onSubmit, friends, uid }: Edit
               id="edit-reflection"
               value={reflection}
               onChange={(e) => setReflection(e.target.value)}
-              placeholder="Share what God revealed to you today..."
+              onFocus={(e) => {
+                e.currentTarget.blur();
+                setNotesFullscreen(true);
+              }}
+              onClick={() => setNotesFullscreen(true)}
+              readOnly
+              placeholder="Tap to write..."
               rows={6}
-              className="w-full px-4 py-3 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary resize-none text-base"
+              className="w-full px-4 py-3 bg-input-background border border-border rounded-lg resize-none text-base cursor-pointer focus:outline-none"
             />
           </div>
 
@@ -381,5 +405,6 @@ export function EditDevotion({ devotion, onClose, onSubmit, friends, uid }: Edit
         </form>
       </div>
     </div>
+    </>
   );
 }

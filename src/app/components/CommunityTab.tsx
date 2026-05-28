@@ -93,7 +93,6 @@ export function CommunityTab({ onViewProfile, friends, onToggleFriend, users }: 
   const renderUserRow = (
     user: (typeof allUsers)[number],
     subtitle: string,
-    bio?: string
   ) => {
     const isFollowing = friends.includes(user.id);
     return (
@@ -116,9 +115,6 @@ export function CommunityTab({ onViewProfile, friends, onToggleFriend, users }: 
         <div className="flex-1 min-w-0">
           <p className="font-medium text-card-foreground text-sm truncate">{user.name}</p>
           <p className="text-xs text-muted-foreground truncate">{subtitle}</p>
-          {bio && (
-            <p className="text-xs text-muted-foreground/80 italic truncate mt-0.5">{bio}</p>
-          )}
         </div>
         <button
           onClick={(e) => {
@@ -258,8 +254,7 @@ export function CommunityTab({ onViewProfile, friends, onToggleFriend, users }: 
                 {userResults.map((user) =>
                   renderUserRow(
                     user,
-                    `@${user.username}${user.city ? ` · ${user.city}` : ''}`,
-                    user.bio
+                    `@${user.username}${user.city ? ` · ${user.city}` : ''}`
                   )
                 )}
               </div>
@@ -314,8 +309,7 @@ export function CommunityTab({ onViewProfile, friends, onToggleFriend, users }: 
                 {suggestedUsers.map((user) =>
                   renderUserRow(
                     user,
-                    `@${user.username}${user.city ? ` · ${user.city}` : ''}`,
-                    user.bio || undefined
+                    `@${user.username}${user.city ? ` · ${user.city}` : ''}`
                   )
                 )}
               </div>

@@ -117,6 +117,19 @@ export async function listAllUsers() {
   return snap.docs.map((d) => ({ uid: d.id, ...(d.data() as any) }))
 }
 
+/**
+ * Live subscription to every user doc. Callback fires whenever any user's
+ * profile changes — bio, photo, etc. Used by Community/profile views so
+ * edits propagate without waiting for the next sign-in.
+ */
+export function subscribeAllUsers(onChange: (users: any[]) => void) {
+  return onSnapshot(
+    collection(db, 'users'),
+    (snap) => onChange(snap.docs.map((d) => ({ uid: d.id, ...(d.data() as any) }))),
+    (err) => console.error('User list subscription error:', err),
+  )
+}
+
 export async function getUserProfile(uid: string) {
   const snap = await getDoc(doc(db, 'users', uid))
   return snap.exists() ? { uid: snap.id, ...(snap.data() as any) } : null

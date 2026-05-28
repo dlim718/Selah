@@ -100,7 +100,26 @@ export function PostDetailView({
         {/* Post Card */}
         <div className="bg-card border-b-8 border-muted p-4">
           <div className="flex items-center gap-2 mb-3">
-            {devotion.authorPhoto ? (
+            {devotion.authorId && onViewProfile ? (
+              <button
+                type="button"
+                onClick={() => onViewProfile(devotion.authorId!)}
+                aria-label={`View ${devotion.author}'s profile`}
+                className="flex-shrink-0 active:opacity-70 transition-opacity"
+              >
+                {devotion.authorPhoto ? (
+                  <img
+                    src={devotion.authorPhoto}
+                    alt={devotion.author}
+                    className="w-10 h-10 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-sm text-primary">
+                    {devotion.authorAvatar}
+                  </div>
+                )}
+              </button>
+            ) : devotion.authorPhoto ? (
               <img
                 src={devotion.authorPhoto}
                 alt={devotion.author}
@@ -112,7 +131,17 @@ export function PostDetailView({
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <p className="font-medium text-card-foreground">{devotion.author}</p>
+              {devotion.authorId && onViewProfile ? (
+                <button
+                  type="button"
+                  onClick={() => onViewProfile(devotion.authorId!)}
+                  className="font-medium text-card-foreground text-left active:opacity-70 transition-opacity max-w-full truncate"
+                >
+                  {devotion.author}
+                </button>
+              ) : (
+                <p className="font-medium text-card-foreground">{devotion.author}</p>
+              )}
               <p className="text-xs text-muted-foreground">
                 {formatPostDate(devotion.date)
                   ? `${formatPostDate(devotion.date)} · ${devotion.timestamp}`
@@ -133,28 +162,34 @@ export function PostDetailView({
 
           <div className="mb-3 p-3 bg-secondary/50 rounded-md border-l-4 border-primary">
             <div className="flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-primary flex-shrink-0" />
-              <p className="text-sm font-medium text-primary">{devotion.scripture}</p>
+              <BookOpen className="w-5 h-5 text-primary flex-shrink-0" />
+              <p className="text-lg font-semibold text-primary">{devotion.scripture}</p>
             </div>
           </div>
 
-          {(devotion.location || (devotion.taggedFriends && devotion.taggedFriends.length > 0)) && (
-            <div className="flex flex-wrap items-center gap-1.5 mb-4">
-              {devotion.location && (
-                <div className="flex items-center gap-1 text-xs text-muted-foreground bg-secondary/50 rounded-full px-2.5 py-1">
-                  <MapPin className="w-3 h-3 text-primary" />
-                  <span>{devotion.location}</span>
-                </div>
-              )}
-              {devotion.taggedFriends?.map((f) => (
-                <button
-                  key={f.id}
-                  onClick={() => onViewProfile?.(f.id)}
-                  className="flex items-center gap-1 text-xs text-primary bg-primary/10 rounded-full px-2.5 py-1 active:opacity-70 transition-opacity"
-                >
-                  <span className="font-medium">@{f.name.split(' ')[0]}</span>
-                </button>
+          {devotion.taggedFriends && devotion.taggedFriends.length > 0 && (
+            <p className="text-xs text-muted-foreground leading-snug mb-3">
+              with{' '}
+              {devotion.taggedFriends.map((f, i) => (
+                <span key={f.id}>
+                  <button
+                    onClick={() => onViewProfile?.(f.id)}
+                    className="text-primary font-medium active:opacity-70 transition-opacity"
+                  >
+                    {f.name}
+                  </button>
+                  {i < devotion.taggedFriends!.length - 1 && (
+                    <span>{i === devotion.taggedFriends!.length - 2 ? (devotion.taggedFriends!.length > 2 ? ', and ' : ' and ') : ', '}</span>
+                  )}
+                </span>
               ))}
+            </p>
+          )}
+
+          {devotion.location && (
+            <div className="inline-flex items-center gap-1 text-xs text-muted-foreground bg-secondary/50 rounded-full px-2.5 py-1 mb-4">
+              <MapPin className="w-3 h-3 text-primary" />
+              <span>{devotion.location}</span>
             </div>
           )}
 

@@ -10,6 +10,7 @@ export type NotificationType =
   | 'like'
   | 'comment'
   | 'reply'
+  | 'tagged_post_comment'
   | 'friend_request'
   | 'follow'
   | 'follow_back'
@@ -39,8 +40,10 @@ interface NotificationsViewProps {
   onMarkAsRead: (notificationId: string) => void;
   onDelete: (notificationId: string) => void;
   onViewEvent?: (eventId: string) => void;
+  onViewPost?: (postId: string) => void;
   onAcceptFollowRequest?: (actorId: string, notificationId: string) => void;
   onDenyFollowRequest?: (actorId: string, notificationId: string) => void;
+  actors?: Record<string, { name?: string; photo?: string; avatar?: string }>;
 }
 
 export function NotificationsView({
@@ -51,8 +54,10 @@ export function NotificationsView({
   onMarkAsRead,
   onDelete,
   onViewEvent,
+  onViewPost,
   onAcceptFollowRequest,
   onDenyFollowRequest,
+  actors = {},
 }: NotificationsViewProps) {
   const getIcon = (type: NotificationType) => {
     switch (type) {
@@ -65,6 +70,7 @@ export function NotificationsView({
         return <Heart className="w-5 h-5 text-destructive" />;
       case 'comment':
       case 'reply':
+      case 'tagged_post_comment':
         return <MessageCircle className="w-5 h-5 text-primary" />;
       case 'friend_request':
       case 'follow':
@@ -76,9 +82,64 @@ export function NotificationsView({
     }
   };
 
+  const isActorType = (type: NotificationType) =>
+    type === 'like' ||
+    type === 'comment' ||
+    type === 'reply' ||
+    type === 'tagged_post_comment' ||
+    type === 'tag' ||
+    type === 'follow' ||
+    type === 'follow_back' ||
+    type === 'follow_request' ||
+    type === 'follow_accepted';
+
+  const renderBadge = (type: NotificationType) => {
+    switch (type) {
+      case 'like':
+        return (
+          <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-destructive ring-2 ring-card flex items-center justify-center">
+            <Heart className="w-2.5 h-2.5 text-destructive-foreground fill-current" />
+          </div>
+        );
+      case 'comment':
+      case 'reply':
+      case 'tagged_post_comment':
+        return (
+          <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-primary ring-2 ring-card flex items-center justify-center">
+            <MessageCircle className="w-2.5 h-2.5 text-primary-foreground" />
+          </div>
+        );
+      case 'tag':
+      case 'follow':
+      case 'follow_back':
+      case 'follow_request':
+      case 'follow_accepted':
+        return (
+          <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-primary ring-2 ring-card flex items-center justify-center">
+            <UserPlus className="w-2.5 h-2.5 text-primary-foreground" />
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
   const handleNotificationClick = (notification: Notification) => {
     if (!notification.read) {
       onMarkAsRead(notification.id);
+    }
+
+    const isPostType =
+      notification.type === 'like' ||
+      notification.type === 'comment' ||
+      notification.type === 'reply' ||
+      notification.type === 'tagged_post_comment' ||
+      notification.type === 'tag';
+
+    if (isPostType && notification.postId && onViewPost) {
+      onViewPost(notification.postId);
+      onClose();
+      return;
     }
 
     if (notification.type === 'event_reminder' && notification.eventId && onViewEvent) {
@@ -132,11 +193,30 @@ export function NotificationsView({
                   }`}
                 >
                   <div className="flex gap-3">
-                    <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
-                      !notification.read ? 'bg-primary/20' : 'bg-muted'
-                    }`}>
-                      {getIcon(notification.type)}
-                    </div>
+                    {notification.actorId && isActorType(notification.type) && actors[notification.actorId] ? (
+                      <div className="relative flex-shrink-0 w-10 h-10">
+                        {actors[notification.actorId].photo ? (
+                          <img
+                            src={actors[notification.actorId].photo}
+                            alt={actors[notification.actorId].name ?? 'User'}
+                            className="w-10 h-10 rounded-full object-cover border border-border"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-sm font-medium text-primary border border-border">
+                            {actors[notification.actorId].avatar ??
+                              actors[notification.actorId].name?.slice(0, 1).toUpperCase() ??
+                              '?'}
+                          </div>
+                        )}
+                        {renderBadge(notification.type)}
+                      </div>
+                    ) : (
+                      <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
+                        !notification.read ? 'bg-primary/20' : 'bg-muted'
+                      }`}>
+                        {getIcon(notification.type)}
+                      </div>
+                    )}
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between mb-1">

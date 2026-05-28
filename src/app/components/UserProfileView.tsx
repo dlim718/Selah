@@ -113,7 +113,12 @@ export function UserProfileView({
         </div>
 
         {user.bio && (
-          <p className="text-sm text-foreground leading-snug mb-3">{user.bio}</p>
+          <p
+            className="text-sm text-foreground leading-snug mb-3"
+            style={{ whiteSpace: 'pre-wrap' }}
+          >
+            {user.bio}
+          </p>
         )}
 
         <div className="flex items-center gap-1.5 flex-wrap">

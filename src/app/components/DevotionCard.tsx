@@ -80,7 +80,29 @@ export function DevotionCard({
       className="py-4 cursor-pointer active:opacity-60 transition-opacity"
     >
       <div className="flex items-center gap-3 mb-2.5">
-        {devotion.authorPhoto ? (
+        {devotion.authorId && onViewProfile ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onViewProfile(devotion.authorId!);
+            }}
+            aria-label={`View ${devotion.author}'s profile`}
+            className="flex-shrink-0 active:opacity-70 transition-opacity"
+          >
+            {devotion.authorPhoto ? (
+              <img
+                src={devotion.authorPhoto}
+                alt={devotion.author}
+                className="w-9 h-9 rounded-full object-cover ring-1 ring-primary/25"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-primary/10 ring-1 ring-primary/25 flex items-center justify-center text-sm font-medium text-primary">
+                {devotion.authorAvatar}
+              </div>
+            )}
+          </button>
+        ) : devotion.authorPhoto ? (
           <img
             src={devotion.authorPhoto}
             alt={devotion.author}
@@ -92,7 +114,20 @@ export function DevotionCard({
           </div>
         )}
         <div className="flex-1 min-w-0">
-          <p className="font-medium text-foreground text-sm truncate">{devotion.author}</p>
+          {devotion.authorId && onViewProfile ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onViewProfile(devotion.authorId!);
+              }}
+              className="font-medium text-foreground text-sm truncate text-left active:opacity-70 transition-opacity max-w-full"
+            >
+              {devotion.author}
+            </button>
+          ) : (
+            <p className="font-medium text-foreground text-sm truncate">{devotion.author}</p>
+          )}
           <p className="text-xs text-muted-foreground">
             {formatPostDate(devotion.date)
               ? `${formatPostDate(devotion.date)} · ${devotion.timestamp}`
@@ -138,32 +173,38 @@ export function DevotionCard({
       </div>
 
       <div className="bg-primary/5 border-l-2 border-primary/50 rounded-r-md px-3 py-2 mb-3">
-        <div className="flex items-center gap-1.5">
-          <BookOpen className="w-3.5 h-3.5 text-primary flex-shrink-0" />
-          <p className="text-sm font-semibold text-primary truncate">{devotion.scripture}</p>
+        <div className="flex items-center gap-2">
+          <BookOpen className="w-4 h-4 text-primary flex-shrink-0" />
+          <p className="text-base font-semibold text-primary truncate">{devotion.scripture}</p>
         </div>
       </div>
 
-      {(devotion.location || (devotion.taggedFriends && devotion.taggedFriends.length > 0)) && (
-        <div className="flex flex-wrap items-center gap-1.5 mb-3">
-          {devotion.location && (
-            <div className="flex items-center gap-1 text-xs text-muted-foreground bg-secondary/50 rounded-full px-2.5 py-1">
-              <MapPin className="w-3 h-3 text-primary" />
-              <span className="max-w-[160px] truncate">{devotion.location}</span>
-            </div>
-          )}
-          {devotion.taggedFriends?.map((f) => (
-            <button
-              key={f.id}
-              onClick={(e) => {
-                e.stopPropagation();
-                onViewProfile?.(f.id);
-              }}
-              className="flex items-center gap-1 text-xs text-primary bg-primary/10 rounded-full px-2.5 py-1 active:opacity-70 transition-opacity"
-            >
-              <span className="font-medium">@{f.name.split(' ')[0]}</span>
-            </button>
+      {devotion.taggedFriends && devotion.taggedFriends.length > 0 && (
+        <p className="text-xs text-muted-foreground leading-snug mb-2">
+          with{' '}
+          {devotion.taggedFriends.map((f, i) => (
+            <span key={f.id}>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onViewProfile?.(f.id);
+                }}
+                className="text-primary font-medium active:opacity-70 transition-opacity"
+              >
+                {f.name}
+              </button>
+              {i < devotion.taggedFriends!.length - 1 && (
+                <span>{i === devotion.taggedFriends!.length - 2 ? (devotion.taggedFriends!.length > 2 ? ', and ' : ' and ') : ', '}</span>
+              )}
+            </span>
           ))}
+        </p>
+      )}
+
+      {devotion.location && (
+        <div className="inline-flex items-center gap-1 text-xs text-muted-foreground bg-secondary/50 rounded-full px-2.5 py-1 mb-3">
+          <MapPin className="w-3 h-3 text-primary" />
+          <span className="max-w-[200px] truncate">{devotion.location}</span>
         </div>
       )}
 

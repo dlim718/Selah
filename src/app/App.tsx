@@ -44,6 +44,7 @@ import {
   toggleCommentLike as toggleCommentLikeDoc,
   formatDevotionTime,
   computeStreak,
+  getDevotion,
 } from '../lib/devotions';
 import {
   createEvent as createEventDoc,
@@ -239,6 +240,7 @@ const [userProfile, setUserProfile] = useState<UserProfile>(emptyProfile);
   }, [isAuthenticated, user]);
 
   const [currentComments, setCurrentComments] = useState<Comment[]>([]);
+  const [fetchedPost, setFetchedPost] = useState<Devotion | null>(null);
 
   useEffect(() => {
     if (!selectedPostId) {
@@ -298,6 +300,51 @@ const [userProfile, setUserProfile] = useState<UserProfile>(emptyProfile);
     });
     return () => unsub();
   }, [isAuthenticated, user, userProfile.following]);
+
+  // Fallback fetch: if the selected post isn't in the live feed (e.g. a
+  // notification points to a post by someone you don't follow), pull it
+  // directly so PostDetailView still has something to render.
+  useEffect(() => {
+    if (!selectedPostId || !user) {
+      setFetchedPost(null);
+      return;
+    }
+    if (devotions.some((d) => d.id === selectedPostId)) {
+      setFetchedPost(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const stored = await getDevotion(selectedPostId);
+        if (cancelled || !stored) return;
+        setFetchedPost({
+          id: stored.id,
+          authorId: stored.authorId,
+          author: stored.author,
+          authorAvatar: stored.authorAvatar,
+          authorPhoto: stored.authorPhoto,
+          scripture: stored.scripture,
+          reflection: stored.reflection,
+          logType: stored.logType as Devotion['logType'],
+          date: stored.date,
+          location: stored.location,
+          resources: stored.resources,
+          taggedFriends: stored.taggedFriends,
+          photos: stored.photos,
+          timestamp: formatDevotionTime(stored.createdAt),
+          likes: stored.likedBy.length,
+          comments: stored.commentCount,
+          isLiked: stored.likedBy.includes(user.uid),
+        });
+      } catch (err) {
+        console.error('Failed to fetch post:', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedPostId, user, devotions]);
 
   // Devotions for the user currently being viewed in UserProfileView. We can't
   // derive these from the home `devotions` list because that only contains
@@ -411,7 +458,11 @@ const [userProfile, setUserProfile] = useState<UserProfile>(emptyProfile);
     authorPhoto: photoFor(c.authorId, c.authorPhoto),
   }));
 
-  const selectedDevotion = enrichedDevotions.find((d) => d.id === selectedPostId);
+  const selectedDevotion =
+    enrichedDevotions.find((d) => d.id === selectedPostId) ??
+    (fetchedPost && fetchedPost.id === selectedPostId
+      ? { ...fetchedPost, authorPhoto: photoFor(fetchedPost.authorId, fetchedPost.authorPhoto) }
+      : undefined);
 
   const handleAddComment = async (text: string, parentId?: string) => {
     if (!selectedPostId || !selectedDevotion || !user) return;
@@ -701,6 +752,9 @@ const [userProfile, setUserProfile] = useState<UserProfile>(emptyProfile);
   };
 
   const handleMarkAsRead = (notificationId: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n))
+    );
     markNotificationRead(notificationId).catch((err) =>
       console.error('Failed to mark notification read:', err)
     );
@@ -817,7 +871,11 @@ const handleLogin = async (email: string, password: string) => {
   // Show onboarding flow if not authenticated
   if (!isAuthenticated || onboardingScreen !== 'complete') {
     return (
-      <div className="h-screen max-w-md mx-auto app-bg flex flex-col overflow-hidden">
+      <div
+        className={`h-screen max-w-md mx-auto flex flex-col overflow-hidden ${
+          onboardingScreen === 'welcome' ? 'bg-white' : 'app-bg'
+        }`}
+      >
         <Toaster position="top-center" />
 
         {onboardingScreen === 'welcome' && (
@@ -1117,7 +1175,7 @@ const handleLogin = async (email: string, password: string) => {
           friends={friends
             .map((uid) => allUsers[uid])
             .filter((u): u is PublicUser => Boolean(u))
-            .map((u) => ({ id: u.id, name: u.name, avatar: u.avatar }))}
+            .map((u) => ({ id: u.id, name: u.name, avatar: u.avatar, photo: u.photo }))}
         />
       )}
 
@@ -1183,8 +1241,29 @@ const handleLogin = async (email: string, password: string) => {
             setSelectedEventId(eventId);
             setActiveTab('events');
           }}
+          onViewPost={(postId) => {
+            setSelectedPostId(postId);
+            setActiveTab('home');
+          }}
           onAcceptFollowRequest={handleAcceptFollowRequest}
           onDenyFollowRequest={handleDenyFollowRequest}
+          actors={{
+            ...Object.fromEntries(
+              Object.values(allUsers).map((u) => [
+                u.id,
+                { name: u.name, photo: u.photo, avatar: u.avatar },
+              ])
+            ),
+            ...(user
+              ? {
+                  [user.uid]: {
+                    name: userProfile.name,
+                    photo: userProfile.photo,
+                    avatar: userProfile.avatar,
+                  },
+                }
+              : {}),
+          }}
         />
       )}
     </div>

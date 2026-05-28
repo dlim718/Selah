@@ -4,6 +4,7 @@ import {
   signInWithPopup,
   signOut as firebaseSignOut,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   User,
 } from 'firebase/auth'
 import {
@@ -68,6 +69,10 @@ export async function signUpWithEmail(email: string, password: string, name: str
 export async function signInWithEmail(email: string, password: string) {
   const cred = await signInWithEmailAndPassword(auth, email, password)
   return cred.user
+}
+
+export async function sendPasswordReset(email: string) {
+  await sendPasswordResetEmail(auth, email.trim())
 }
 
 export async function signInWithGoogle() {

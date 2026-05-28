@@ -4,6 +4,7 @@ import { UserProfile } from './EditProfile';
 import { DevotionFeed } from './DevotionFeed';
 import { Devotion, formatPostDate } from './DevotionCard';
 import { getLogType } from './logTypes';
+import { BIBLE_BOOKS } from './bibleBooks';
 
 /**
  * Extract the Bible book from a scripture reference, e.g.
@@ -78,7 +79,15 @@ export function ProfileTab({
     if (book) acc[book] = (acc[book] || 0) + 1;
     return acc;
   }, {});
-  const books = Object.keys(bookCounts).sort((a, b) => a.localeCompare(b));
+  const bookOrder = new Map(BIBLE_BOOKS.map((b, i) => [b, i] as const));
+  const books = Object.keys(bookCounts).sort((a, b) => {
+    const ia = bookOrder.get(a);
+    const ib = bookOrder.get(b);
+    if (ia !== undefined && ib !== undefined) return ia - ib;
+    if (ia !== undefined) return -1;
+    if (ib !== undefined) return 1;
+    return a.localeCompare(b);
+  });
   const bookLogs = selectedBook
     ? devotions
         .filter((d) => getBibleBook(d.scripture) === selectedBook)
@@ -186,7 +195,12 @@ export function ProfileTab({
         </div>
 
         {profile.bio && (
-          <p className="text-sm text-foreground leading-snug mb-3">{profile.bio}</p>
+          <p
+            className="text-sm text-foreground leading-snug mb-3"
+            style={{ whiteSpace: 'pre-wrap' }}
+          >
+            {profile.bio}
+          </p>
         )}
 
         <div className="flex items-center gap-1.5 flex-wrap">

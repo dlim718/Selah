@@ -1,7 +1,8 @@
-import { ArrowLeft, MapPin, Instagram, UserPlus, UserCheck, Lock, BookOpen, Heart, Calendar } from 'lucide-react';
+import { ArrowLeft, MapPin, Instagram, UserPlus, UserCheck, Lock, BookOpen } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Devotion } from './DevotionCard';
+import { DevotionFeed } from './DevotionFeed';
 
 export interface PublicUser {
   id: string;
@@ -18,6 +19,8 @@ export interface PublicUser {
   streak: number;
   totalDevotions: number;
   recentDevotions?: Devotion[];
+  followers?: string[];
+  following?: string[];
 }
 
 interface UserProfileViewProps {
@@ -25,9 +28,20 @@ interface UserProfileViewProps {
   onBack: () => void;
   onToggleFriend: (userId: string) => void;
   onOpenPost?: (devotionId: string) => void;
+  onToggleLike?: (devotionId: string) => void;
+  onViewProfile?: (userId: string) => void;
+  posts?: Devotion[];
 }
 
-export function UserProfileView({ user, onBack, onToggleFriend, onOpenPost }: UserProfileViewProps) {
+export function UserProfileView({
+  user,
+  onBack,
+  onToggleFriend,
+  onOpenPost,
+  onToggleLike,
+  onViewProfile,
+  posts = [],
+}: UserProfileViewProps) {
   const [isFriend, setIsFriend] = useState(user.isFriend);
 
   const handleToggleFriend = () => {
@@ -54,143 +68,127 @@ export function UserProfileView({ user, onBack, onToggleFriend, onOpenPost }: Us
         </div>
       </header>
 
-      {/* Profile Header */}
-      <div className="bg-gradient-to-br from-primary/20 to-primary/10 px-4 pt-8 pb-6">
-        <div className="flex flex-col items-center">
+      {/* Compact Profile Header */}
+      <div className="bg-gradient-to-b from-primary/10 to-transparent px-4 pt-6 pb-4">
+        <div className="flex items-center gap-4 mb-3">
           {user.photo ? (
             <img
               src={user.photo}
               alt={user.name}
-              className="w-24 h-24 rounded-full object-cover mb-3 border-4 border-card"
+              className="w-20 h-20 rounded-full object-cover border-2 border-card shadow-sm flex-shrink-0"
             />
           ) : (
-            <div className="w-24 h-24 rounded-full bg-primary/20 flex items-center justify-center text-3xl text-primary mb-3 border-4 border-card">
+            <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center text-2xl font-medium text-primary border-2 border-card shadow-sm flex-shrink-0">
               {user.avatar}
             </div>
           )}
-          <h2 className="text-xl text-foreground mb-1">{user.name}</h2>
-          <p className="text-sm text-muted-foreground mb-1">@{user.username}</p>
 
-          {user.isPrivate && (
-            <div className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
-              <Lock className="w-3 h-3" />
-              <span>Private Account</span>
+          <div className="flex-1 grid grid-cols-3 gap-1 text-center">
+            <div>
+              <p className="text-base font-semibold text-foreground leading-tight">{posts.length}</p>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground mt-0.5">Posts</p>
             </div>
-          )}
+            <div>
+              <p className="text-base font-semibold text-foreground leading-tight">{user.followers?.length ?? 0}</p>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground mt-0.5">Followers</p>
+            </div>
+            <div>
+              <p className="text-base font-semibold text-foreground leading-tight">{user.following?.length ?? 0}</p>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground mt-0.5">Following</p>
+            </div>
+          </div>
+        </div>
 
-          {user.bio && (
-            <p className="text-sm text-foreground text-center max-w-xs mb-2 mt-2">
-              {user.bio}
-            </p>
-          )}
-
-          <div className="flex flex-wrap justify-center gap-3 mb-4 mt-2">
-            {user.city && (
-              <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                <MapPin className="w-4 h-4" />
-                <span>{user.city}</span>
+        <div className="mb-2">
+          <h2 className="text-base font-semibold text-foreground leading-tight">{user.name}</h2>
+          <div className="flex items-center gap-2">
+            <p className="text-xs text-muted-foreground">@{user.username}</p>
+            {user.isPrivate && (
+              <div className="flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                <Lock className="w-2.5 h-2.5" />
+                <span>Private</span>
               </div>
             )}
-            {user.instagram && (
-              <a
-                href={`https://instagram.com/${user.instagram}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 text-sm text-primary"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <Instagram className="w-4 h-4" />
-                <span>@{user.instagram}</span>
-              </a>
-            )}
           </div>
+        </div>
 
-          {user.favoriteVerse && (
-            <div className="bg-card/50 rounded-lg p-3 mb-4 max-w-xs">
-              <p className="text-xs text-muted-foreground mb-1">FAVORITE VERSE</p>
-              <p className="text-sm text-foreground font-medium">{user.favoriteVerse}</p>
+        {user.bio && (
+          <p className="text-sm text-foreground leading-snug mb-3">{user.bio}</p>
+        )}
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {user.city && (
+            <div className="flex items-center gap-1 text-xs text-muted-foreground bg-card/70 backdrop-blur-sm border border-border rounded-full px-2.5 py-1">
+              <MapPin className="w-3 h-3 text-primary" />
+              <span className="max-w-[140px] truncate">{user.city}</span>
             </div>
           )}
-
+          {user.instagram && (
+            <a
+              href={`https://instagram.com/${user.instagram}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Instagram @${user.instagram}`}
+              onClick={(e) => e.stopPropagation()}
+              className="w-7 h-7 rounded-full bg-card/70 backdrop-blur-sm border border-border flex items-center justify-center text-primary active:opacity-70 transition-opacity"
+            >
+              <Instagram className="w-3.5 h-3.5" />
+            </a>
+          )}
           <button
             onClick={handleToggleFriend}
-            className={`flex items-center gap-2 px-6 py-2 rounded-lg transition-colors ${
+            className={`ml-auto flex items-center gap-1 text-xs font-medium rounded-full px-3 py-1 active:opacity-80 transition-opacity ${
               isFriend
-                ? 'bg-secondary text-foreground border border-border'
+                ? 'bg-secondary text-secondary-foreground border border-border'
                 : 'bg-primary text-primary-foreground'
             }`}
           >
             {isFriend ? (
               <>
-                <UserCheck className="w-4 h-4" />
-                Friends
+                <UserCheck className="w-3 h-3" />
+                Following
               </>
             ) : (
               <>
-                <UserPlus className="w-4 h-4" />
-                Add Friend
+                <UserPlus className="w-3 h-3" />
+                Follow
               </>
             )}
           </button>
         </div>
+
+        {user.favoriteVerse && (
+          <div className="mt-3 pt-3 border-t border-border/60 flex items-start gap-2">
+            <BookOpen className="w-3.5 h-3.5 text-primary flex-shrink-0 mt-0.5" />
+            <p className="text-xs italic text-muted-foreground leading-snug">{user.favoriteVerse}</p>
+          </div>
+        )}
       </div>
 
-      <div className="px-4 py-6 space-y-4">
-        {/* Stats */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bg-card border border-border rounded-lg p-4 text-center">
-            <BookOpen className="w-5 h-5 text-primary mx-auto mb-2" />
-            <p className="text-2xl font-medium text-foreground mb-1">{user.totalDevotions}</p>
-            <p className="text-xs text-muted-foreground">Devotions</p>
-          </div>
-          <div className="bg-card border border-border rounded-lg p-4 text-center">
-            <Calendar className="w-5 h-5 text-primary mx-auto mb-2" />
-            <p className="text-2xl font-medium text-foreground mb-1">{user.streak}</p>
-            <p className="text-xs text-muted-foreground">Day Streak</p>
-          </div>
-        </div>
-
-        {/* Recent Posts */}
+      <div className="px-4 py-4 space-y-4">
         <div>
-          <h3 className="text-foreground mb-3">Recent Posts</h3>
+          <h3 className="text-foreground mb-1">Posts</h3>
 
           {!canViewPosts ? (
-            <div className="bg-card border border-border rounded-lg p-8 text-center">
-              <Lock className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
+            <div className="bg-card border border-border rounded-xl p-8 text-center">
+              <Lock className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
               <p className="text-foreground mb-1">This account is private</p>
               <p className="text-sm text-muted-foreground">
-                Add {user.name.split(' ')[0]} as a friend to see their posts
+                Follow {user.name.split(' ')[0]} to see their posts
               </p>
             </div>
-          ) : user.recentDevotions && user.recentDevotions.length > 0 ? (
-            <div className="space-y-3">
-              {user.recentDevotions.slice(0, 3).map((devotion) => (
-                <div
-                  key={devotion.id}
-                  onClick={() => onOpenPost?.(devotion.id)}
-                  className="bg-card border border-border rounded-lg p-4 cursor-pointer active:opacity-80 transition-opacity"
-                >
-                  <div className="mb-2 p-2 bg-secondary/50 rounded-md border-l-4 border-primary">
-                    <p className="text-sm font-medium text-primary">{devotion.scripture}</p>
-                  </div>
-                  <p className="text-sm text-card-foreground line-clamp-2 mb-2">
-                    {devotion.reflection}
-                  </p>
-                  <div className="flex items-center gap-4 text-muted-foreground text-xs">
-                    <div className="flex items-center gap-1">
-                      <Heart className="w-3.5 h-3.5" />
-                      <span>{devotion.likes}</span>
-                    </div>
-                    <span>{devotion.timestamp}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="bg-card border border-border rounded-lg p-8 text-center">
-              <BookOpen className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
+          ) : posts.length === 0 ? (
+            <div className="bg-card border border-border rounded-xl p-8 text-center">
+              <BookOpen className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
               <p className="text-muted-foreground">No posts yet</p>
             </div>
+          ) : (
+            <DevotionFeed
+              devotions={posts}
+              onOpenPost={(id) => onOpenPost?.(id)}
+              onViewProfile={onViewProfile}
+              onToggleLike={onToggleLike}
+            />
           )}
         </div>
       </div>

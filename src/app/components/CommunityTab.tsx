@@ -1,4 +1,4 @@
-import { Users, UserPlus, UserCheck, Church, Search, X, Check, MapPin, Calendar } from 'lucide-react';
+import { Users, UserPlus, UserCheck, Church, Search, X, Check, MapPin, Calendar, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import type { LucideIcon } from 'lucide-react';
@@ -8,6 +8,7 @@ export interface CommunityUser {
   name: string;
   username: string;
   avatar: string;
+  photo?: string;
   city: string;
   bio: string;
 }
@@ -93,42 +94,59 @@ export function CommunityTab({ onViewProfile, friends, onToggleFriend, users }: 
     user: (typeof allUsers)[number],
     subtitle: string,
     bio?: string
-  ) => (
-    <div
-      key={user.id}
-      onClick={() => onViewProfile(user.id)}
-      className="bg-card border border-border rounded-lg p-4 flex items-center gap-3 active:opacity-80 transition-opacity cursor-pointer"
-    >
-      <div className="w-12 h-12 rounded-full bg-secondary flex items-center justify-center text-secondary-foreground">
-        {user.avatar}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="font-medium text-card-foreground">{user.name}</p>
-        <p className="text-sm text-muted-foreground truncate">{subtitle}</p>
-        {bio && (
-          <p className="text-xs text-muted-foreground truncate mt-0.5">{bio}</p>
-        )}
-      </div>
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          handleAddFriend(user.id, user.name);
-        }}
-        aria-label={friends.includes(user.id) ? 'Remove friend' : 'Add friend'}
-        className={`p-2 rounded-full flex-shrink-0 transition-colors ${
-          friends.includes(user.id)
-            ? 'bg-secondary text-secondary-foreground border border-border'
-            : 'bg-primary text-primary-foreground'
-        }`}
+  ) => {
+    const isFollowing = friends.includes(user.id);
+    return (
+      <div
+        key={user.id}
+        onClick={() => onViewProfile(user.id)}
+        className="bg-card border border-border rounded-xl p-3 flex items-center gap-3 active:opacity-80 transition-opacity cursor-pointer"
       >
-        {friends.includes(user.id) ? (
-          <UserCheck className="w-4 h-4" />
+        {user.photo ? (
+          <img
+            src={user.photo}
+            alt={user.name}
+            className="w-12 h-12 rounded-full object-cover border border-border flex-shrink-0"
+          />
         ) : (
-          <UserPlus className="w-4 h-4" />
+          <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-sm font-medium text-primary border border-border flex-shrink-0">
+            {user.avatar}
+          </div>
         )}
-      </button>
-    </div>
-  );
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-card-foreground text-sm truncate">{user.name}</p>
+          <p className="text-xs text-muted-foreground truncate">{subtitle}</p>
+          {bio && (
+            <p className="text-xs text-muted-foreground/80 italic truncate mt-0.5">{bio}</p>
+          )}
+        </div>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            handleAddFriend(user.id, user.name);
+          }}
+          aria-label={isFollowing ? 'Unfollow' : 'Follow'}
+          className={`flex items-center gap-1 text-xs font-medium rounded-full px-3 py-1.5 flex-shrink-0 transition-colors ${
+            isFollowing
+              ? 'bg-secondary text-secondary-foreground border border-border active:opacity-80'
+              : 'bg-primary text-primary-foreground active:opacity-80'
+          }`}
+        >
+          {isFollowing ? (
+            <>
+              <UserCheck className="w-3 h-3" />
+              Following
+            </>
+          ) : (
+            <>
+              <UserPlus className="w-3 h-3" />
+              Follow
+            </>
+          )}
+        </button>
+      </div>
+    );
+  };
 
   const renderCommunityCard = (community: Community) => {
     const Icon = community.icon;
@@ -271,20 +289,47 @@ export function CommunityTab({ onViewProfile, friends, onToggleFriend, users }: 
       ) : (
         <>
           <div>
-            <h2 className="text-lg mb-3 text-foreground">Suggested Friends</h2>
-            <div className="space-y-2">
-              {suggestedUsers.map((user) =>
-                renderUserRow(
-                  user,
-                  `@${user.username}${user.city ? ` · ${user.city}` : ''}`
-                )
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center">
+                  <Sparkles className="w-3.5 h-3.5 text-primary" />
+                </div>
+                <h2 className="text-base font-semibold text-foreground">Suggested for you</h2>
+              </div>
+              {suggestedUsers.length > 0 && (
+                <span className="text-xs text-muted-foreground">People in the community</span>
               )}
             </div>
+
+            {suggestedUsers.length === 0 ? (
+              <div className="bg-card border border-border rounded-xl p-8 text-center">
+                <Users className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+                <p className="text-foreground mb-1">No one to suggest yet</p>
+                <p className="text-sm text-muted-foreground">
+                  When other people join, they'll show up here.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {suggestedUsers.map((user) =>
+                  renderUserRow(
+                    user,
+                    `@${user.username}${user.city ? ` · ${user.city}` : ''}`,
+                    user.bio || undefined
+                  )
+                )}
+              </div>
+            )}
           </div>
 
           {communities.length > 0 && (
             <div>
-              <h2 className="text-lg mb-3 text-foreground">Communities</h2>
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center">
+                  <Church className="w-3.5 h-3.5 text-primary" />
+                </div>
+                <h2 className="text-base font-semibold text-foreground">Communities</h2>
+              </div>
               <div className="space-y-2">
                 {communities.map(renderCommunityCard)}
               </div>

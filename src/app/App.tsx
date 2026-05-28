@@ -134,6 +134,8 @@ const [userProfile, setUserProfile] = useState<UserProfile>(emptyProfile);
             streak: 0,
             totalDevotions: 0,
             recentDevotions: [],
+            followers: Array.isArray(u.followers) ? u.followers : [],
+            following: Array.isArray(u.following) ? u.following : [],
           };
         });
         setAllUsers(byId);
@@ -773,18 +775,21 @@ const handleLogin = async (email: string, password: string) => {
       <main className="flex-1 overflow-y-auto pb-20">
         {viewingFollowList ? (
           <FollowListView
-            title={viewingFollowList === 'followers' ? 'Followers' : 'Following'}
-            users={(viewingFollowList === 'followers'
-              ? (userProfile.followers ?? [])
-              : (userProfile.following ?? [])
-            )
+            initialTab={viewingFollowList}
+            followers={(userProfile.followers ?? [])
               .map((uid) => allUsers[uid])
               .filter((u): u is PublicUser => Boolean(u))}
+            following={(userProfile.following ?? [])
+              .map((uid) => allUsers[uid])
+              .filter((u): u is PublicUser => Boolean(u))}
+            currentUid={user?.uid ?? ''}
+            currentFollowing={friends}
             onBack={() => setViewingFollowList(null)}
             onViewProfile={(userId) => {
               setViewingFollowList(null);
               setViewingUserId(userId);
             }}
+            onToggleFollow={handleToggleFriend}
           />
         ) : selectedEventId && selectedEvent ? (
           <EventDetailView
@@ -827,6 +832,9 @@ const handleLogin = async (email: string, password: string) => {
             onBack={() => setViewingUserId(null)}
             onToggleFriend={handleToggleFriend}
             onOpenPost={handleOpenPost}
+            onToggleLike={handleToggleLike}
+            onViewProfile={handleViewProfile}
+            posts={enrichedDevotions.filter((d) => d.authorId === viewingUserId)}
           />
         ) : selectedPostId && selectedDevotion ? (
           <PostDetailView
@@ -874,7 +882,15 @@ const handleLogin = async (email: string, password: string) => {
             onViewProfile={handleViewProfile}
             friends={friends}
             onToggleFriend={handleToggleFriend}
-            users={Object.values(allUsers)}
+            users={Object.values(allUsers).map((u) => ({
+              id: u.id,
+              name: u.name,
+              username: u.username,
+              avatar: u.avatar,
+              photo: u.photo,
+              city: u.city,
+              bio: u.bio,
+            }))}
           />
         ) : activeTab === 'events' ? (
           <EventsTab

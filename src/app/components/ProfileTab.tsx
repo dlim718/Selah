@@ -1,4 +1,4 @@
-import { Settings, BookOpen, Calendar, MapPin, Instagram, Flame, Coffee } from 'lucide-react';
+import { Settings, BookOpen, Calendar, MapPin, Instagram, Flame, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { UserProfile } from './EditProfile';
 import { DevotionFeed } from './DevotionFeed';
@@ -71,6 +71,7 @@ export function ProfileTab({
   };
 
   const [selectedBook, setSelectedBook] = useState('');
+  const [browseOpen, setBrowseOpen] = useState(false);
 
   const bookCounts = devotions.reduce<Record<string, number>>((acc, d) => {
     const book = getBibleBook(d.scripture);
@@ -88,8 +89,6 @@ export function ProfileTab({
         })
     : [];
 
-  const quietTimes = devotions.filter((d) => d.logType === 'quiet-time').length;
-
   const toLocalISO = (d: Date) => {
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -103,6 +102,7 @@ export function ProfileTab({
   const daysActive = uniqueDates.size;
 
   let currentStreak = 0;
+  let longestStreak = 0;
   if (uniqueDates.size > 0) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -117,111 +117,111 @@ export function ProfileTab({
       currentStreak++;
       cursor.setDate(cursor.getDate() - 1);
     }
+
+    const sorted = Array.from(uniqueDates).sort();
+    let run = 1;
+    longestStreak = 1;
+    for (let i = 1; i < sorted.length; i++) {
+      const prev = new Date(sorted[i - 1]);
+      const curr = new Date(sorted[i]);
+      const diff = (curr.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24);
+      if (Math.round(diff) === 1) {
+        run++;
+        if (run > longestStreak) longestStreak = run;
+      } else {
+        run = 1;
+      }
+    }
   }
 
   const stats = [
-    { label: 'Quiet Times', value: quietTimes, icon: Coffee },
     { label: 'Total Logs', value: devotions.length, icon: BookOpen },
-    { label: 'Current Streak', value: currentStreak, icon: Flame },
     { label: 'Days Active', value: daysActive, icon: Calendar },
   ];
 
   return (
     <div className="space-y-4">
       {/* Profile Header */}
-      <div className="bg-gradient-to-br from-primary/20 to-primary/10 px-4 pt-8 pb-6">
-        <div className="flex flex-col items-center">
+      <div className="bg-gradient-to-b from-primary/10 to-transparent px-4 pt-6 pb-4">
+        <div className="flex items-center gap-4 mb-3">
           {profile.photo ? (
             <img
               src={profile.photo}
               alt={profile.name}
-              className="w-24 h-24 rounded-full object-cover mb-3 border-4 border-card"
+              className="w-20 h-20 rounded-full object-cover border-2 border-card shadow-sm flex-shrink-0"
             />
           ) : (
-            <div className="w-24 h-24 rounded-full bg-primary/20 flex items-center justify-center text-3xl text-primary mb-3 border-4 border-card">
+            <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center text-2xl font-medium text-primary border-2 border-card shadow-sm flex-shrink-0">
               {profile.avatar}
             </div>
           )}
-          <h2 className="text-xl text-foreground mb-1">{profile.name}</h2>
-          <p className="text-sm text-muted-foreground">@{profile.username}</p>
 
-          {profile.bio && (
-            <p className="text-sm text-foreground text-center max-w-xs mt-2">
-              {profile.bio}
-            </p>
-          )}
-
-          {/* Followers / Following */}
-          <div className="flex items-stretch gap-8 mt-4 mb-5">
+          <div className="flex-1 grid grid-cols-3 gap-1 text-center">
+            <div>
+              <p className="text-base font-semibold text-foreground leading-tight">{devotions.length}</p>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground mt-0.5">Posts</p>
+            </div>
             <button
               type="button"
               onClick={() => onViewFollowList('followers')}
-              className="text-center active:opacity-70 transition-opacity"
+              className="active:opacity-60 transition-opacity"
             >
-              <p className="text-lg font-medium text-foreground">{social.followers}</p>
-              <p className="text-xs text-muted-foreground">Followers</p>
+              <p className="text-base font-semibold text-foreground leading-tight">{social.followers}</p>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground mt-0.5">Followers</p>
             </button>
-            <div className="w-px bg-border" />
             <button
               type="button"
               onClick={() => onViewFollowList('following')}
-              className="text-center active:opacity-70 transition-opacity"
+              className="active:opacity-60 transition-opacity"
             >
-              <p className="text-lg font-medium text-foreground">{social.following}</p>
-              <p className="text-xs text-muted-foreground">Following</p>
-            </button>
-          </div>
-
-          {/* Consolidated details */}
-          <div className="w-full max-w-xs bg-card/60 backdrop-blur-sm rounded-xl border border-border p-4 space-y-3">
-            {(profile.city || profile.instagram) && (
-              <div className="space-y-2">
-                {profile.city && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <MapPin className="w-4 h-4 text-primary flex-shrink-0" />
-                    <span className="truncate">{profile.city}</span>
-                  </div>
-                )}
-                {profile.instagram && (
-                  <a
-                    href={`https://instagram.com/${profile.instagram}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 text-sm text-primary"
-                  >
-                    <Instagram className="w-4 h-4 flex-shrink-0" />
-                    <span className="truncate">@{profile.instagram}</span>
-                  </a>
-                )}
-              </div>
-            )}
-
-            {profile.favoriteVerse && (
-              <div
-                className={
-                  profile.city || profile.instagram
-                    ? 'pt-3 border-t border-border'
-                    : ''
-                }
-              >
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">
-                  Favorite Verse
-                </p>
-                <p className="text-sm text-foreground font-medium">
-                  {profile.favoriteVerse}
-                </p>
-              </div>
-            )}
-
-            <button
-              onClick={onEditProfile}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-lg active:opacity-80 transition-opacity"
-            >
-              <Settings className="w-4 h-4" />
-              Edit Profile
+              <p className="text-base font-semibold text-foreground leading-tight">{social.following}</p>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground mt-0.5">Following</p>
             </button>
           </div>
         </div>
+
+        <div className="mb-2">
+          <h2 className="text-base font-semibold text-foreground leading-tight">{profile.name}</h2>
+          <p className="text-xs text-muted-foreground">@{profile.username}</p>
+        </div>
+
+        {profile.bio && (
+          <p className="text-sm text-foreground leading-snug mb-3">{profile.bio}</p>
+        )}
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {profile.city && (
+            <div className="flex items-center gap-1 text-xs text-muted-foreground bg-card/70 backdrop-blur-sm border border-border rounded-full px-2.5 py-1">
+              <MapPin className="w-3 h-3 text-primary" />
+              <span className="max-w-[140px] truncate">{profile.city}</span>
+            </div>
+          )}
+          {profile.instagram && (
+            <a
+              href={`https://instagram.com/${profile.instagram}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Instagram @${profile.instagram}`}
+              className="w-7 h-7 rounded-full bg-card/70 backdrop-blur-sm border border-border flex items-center justify-center text-primary active:opacity-70 transition-opacity"
+            >
+              <Instagram className="w-3.5 h-3.5" />
+            </a>
+          )}
+          <button
+            onClick={onEditProfile}
+            className="ml-auto flex items-center gap-1 text-xs font-medium bg-secondary text-secondary-foreground rounded-full px-3 py-1 active:opacity-80 transition-opacity"
+          >
+            <Settings className="w-3 h-3" />
+            Edit
+          </button>
+        </div>
+
+        {profile.favoriteVerse && (
+          <div className="mt-3 pt-3 border-t border-border/60 flex items-start gap-2">
+            <BookOpen className="w-3.5 h-3.5 text-primary flex-shrink-0 mt-0.5" />
+            <p className="text-xs italic text-muted-foreground leading-snug">{profile.favoriteVerse}</p>
+          </div>
+        )}
       </div>
 
       <div className="px-4 space-y-4">
@@ -232,40 +232,91 @@ export function ProfileTab({
             return (
               <div
                 key={i}
-                className="bg-card border border-border rounded-lg p-3 text-center"
+                className="bg-gradient-to-br from-card to-secondary/30 border border-border rounded-xl p-3.5 flex items-center gap-3"
               >
-                <Icon className="w-5 h-5 text-primary mx-auto mb-1.5" />
-                <p className="text-xl font-medium text-foreground mb-0.5">{stat.value}</p>
-                <p className="text-xs text-muted-foreground leading-tight">{stat.label}</p>
+                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                  <Icon className="w-5 h-5 text-primary" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xl font-semibold text-foreground leading-none">{stat.value}</p>
+                  <p className="text-[11px] text-muted-foreground mt-1 leading-tight">{stat.label}</p>
+                </div>
               </div>
             );
           })}
         </div>
 
         {/* Browse logs by Bible book */}
-        <div className="bg-card border border-border rounded-lg p-4">
-          <h3 className="text-foreground mb-3">Browse by Book</h3>
-          {books.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Log a devotion to browse it here by book.
-            </p>
-          ) : (
-            <>
-              <select
-                value={selectedBook}
-                onChange={(e) => setSelectedBook(e.target.value)}
-                className="w-full px-3 py-2 bg-input-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              >
-                <option value="">Choose a book…</option>
-                {books.map((book) => (
-                  <option key={book} value={book}>
-                    {book} ({bookCounts[book]})
-                  </option>
-                ))}
-              </select>
+        <div className="bg-card border border-border rounded-xl">
+          <button
+            type="button"
+            onClick={() => {
+              if (books.length === 0) return;
+              setBrowseOpen((v) => !v);
+            }}
+            disabled={books.length === 0}
+            className="w-full flex items-center justify-between p-4 disabled:cursor-default"
+          >
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                <BookOpen className="w-4 h-4 text-primary" />
+              </div>
+              <h3 className="text-foreground">Browse by Book</h3>
+            </div>
+            <div className="flex items-center gap-2">
+              {books.length > 0 ? (
+                <>
+                  <span className="text-xs text-muted-foreground">
+                    {books.length} {books.length === 1 ? 'book' : 'books'}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-muted-foreground transition-transform ${
+                      browseOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </>
+              ) : (
+                <span className="text-xs text-muted-foreground italic">no logs yet</span>
+              )}
+            </div>
+          </button>
 
-              {selectedBook && (
-                <div className="mt-3 space-y-1 max-h-64 overflow-y-auto">
+          {browseOpen && books.length > 0 && (
+            <div className="px-4 pb-4 border-t border-border/60 pt-3">
+              <div className="-mx-4 px-4">
+                <div
+                  className="flex gap-1.5 overflow-x-auto pb-1 [&::-webkit-scrollbar]:hidden"
+                  style={{ scrollbarWidth: 'none' }}
+                >
+                  {books.map((book) => {
+                    const isSel = selectedBook === book;
+                    return (
+                      <button
+                        key={book}
+                        type="button"
+                        onClick={() => setSelectedBook(isSel ? '' : book)}
+                        className={`flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex-shrink-0 border ${
+                          isSel
+                            ? 'bg-primary text-primary-foreground border-primary'
+                            : 'bg-secondary/40 text-card-foreground border-border active:bg-secondary/70'
+                        }`}
+                      >
+                        <span>{book}</span>
+                        <span
+                          className={`text-[10px] min-w-[18px] text-center px-1 py-0.5 rounded-full ${
+                            isSel ? 'bg-primary-foreground/25' : 'bg-card'
+                          }`}
+                        >
+                          {bookCounts[book]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {selectedBook ? (
+                <div className="mt-3 space-y-1 max-h-56 overflow-y-auto">
                   {bookLogs.map((d) => {
                     const lt = getLogType(d.logType);
                     const LtIcon = lt.icon;
@@ -285,12 +336,8 @@ export function ProfileTab({
                           <LtIcon className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm text-foreground truncate">
-                            {d.scripture}
-                          </p>
-                          <p className="text-xs text-muted-foreground truncate">
-                            {lt.label}
-                          </p>
+                          <p className="text-sm text-foreground truncate">{d.scripture}</p>
+                          <p className="text-xs text-muted-foreground truncate">{lt.label}</p>
                         </div>
                         <span className="text-xs text-muted-foreground flex-shrink-0 ml-2">
                           {formatPostDate(d.date) ?? d.timestamp}
@@ -299,8 +346,12 @@ export function ProfileTab({
                     );
                   })}
                 </div>
+              ) : (
+                <p className="text-xs text-muted-foreground italic mt-3 text-center">
+                  Tap a book to see your logs
+                </p>
               )}
-            </>
+            </div>
           )}
         </div>
 
@@ -326,8 +377,27 @@ export function ProfileTab({
           });
           const completedCount = week.filter((d) => d.completed).length;
           return (
-            <div className="bg-card border border-border rounded-lg p-4">
-              <h3 className="text-foreground mb-3">This Week</h3>
+            <div className="bg-card border border-border rounded-xl p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-foreground">This Week</h3>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-primary" />
+                    <div className="text-right leading-tight">
+                      <p className="text-sm font-semibold text-foreground">{currentStreak}</p>
+                      <p className="text-[9px] uppercase tracking-wide text-muted-foreground">Current</p>
+                    </div>
+                  </div>
+                  <div className="w-px h-7 bg-border" />
+                  <div className="flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-muted-foreground" />
+                    <div className="text-right leading-tight">
+                      <p className="text-sm font-semibold text-foreground">{longestStreak}</p>
+                      <p className="text-[9px] uppercase tracking-wide text-muted-foreground">Longest</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
               <div className="flex gap-2 mb-2">
                 {week.map((d, i) => (
                   <div key={i} className="flex-1 text-center">

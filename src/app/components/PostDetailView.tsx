@@ -1,4 +1,4 @@
-import { ArrowLeft, Heart, MessageCircle, Share2, BookOpen, Send, Users, Trash2, MapPin, Link2, X, CornerDownRight } from 'lucide-react';
+import { ArrowLeft, Heart, MessageCircle, Share2, BookOpen, Send, Trash2, MapPin, Link2, X, CornerDownRight } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Devotion, formatPostDate } from './DevotionCard';
@@ -126,32 +126,28 @@ export function PostDetailView({
             </div>
           </div>
 
-          {devotion.taggedFriends && devotion.taggedFriends.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 mb-3 text-sm text-muted-foreground">
-              <Users className="w-4 h-4 flex-shrink-0" />
-              <span>with</span>
-              {devotion.taggedFriends.map((f, i) => (
-                <span key={f.id}>
-                  <button
-                    onClick={() => onViewProfile?.(f.id)}
-                    className="text-primary font-medium active:opacity-70"
-                  >
-                    {f.name}
-                  </button>
-                  {i < devotion.taggedFriends!.length - 1 && <span>,</span>}
-                </span>
+          {(devotion.location || (devotion.taggedFriends && devotion.taggedFriends.length > 0)) && (
+            <div className="flex flex-wrap items-center gap-1.5 mb-4">
+              {devotion.location && (
+                <div className="flex items-center gap-1 text-xs text-muted-foreground bg-secondary/50 rounded-full px-2.5 py-1">
+                  <MapPin className="w-3 h-3 text-primary" />
+                  <span>{devotion.location}</span>
+                </div>
+              )}
+              {devotion.taggedFriends?.map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => onViewProfile?.(f.id)}
+                  className="flex items-center gap-1 text-xs text-primary bg-primary/10 rounded-full px-2.5 py-1 active:opacity-70 transition-opacity"
+                >
+                  <span className="font-medium">@{f.name.split(' ')[0]}</span>
+                </button>
               ))}
             </div>
           )}
 
-          {devotion.location && (
-            <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground">
-              <MapPin className="w-4 h-4 text-primary flex-shrink-0" />
-              <span>{devotion.location}</span>
-            </div>
-          )}
-
           <p className="text-base text-card-foreground leading-relaxed mb-4">
+            <span className="font-semibold">Notes: </span>
             {devotion.reflection}
           </p>
 

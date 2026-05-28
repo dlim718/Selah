@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
 import {
   createContext,
   ReactNode,
@@ -12,22 +12,32 @@ import {
 import {
   BIBLE_BOOKS,
   BiblePassage,
+  DEFAULT_TRANSLATION,
   fetchChapter,
   nextChapter,
   parseReference,
   prevChapter,
+  TRANSLATIONS,
 } from '../../lib/bible';
+
+const TRANSLATION_STORAGE_KEY = 'selah.bibleTranslation';
 
 interface BibleReaderContextValue {
   /** Open the reader at the given reference (e.g. "John 3:16-18"). */
   openScripture: (reference: string) => void;
+  /** Current translation code (e.g. "web"). Use with fetchPassage/fetchChapter. */
+  translation: string;
+  /** Set the active translation. Persists to localStorage. */
+  setTranslation: (id: string) => void;
 }
 
 const BibleReaderContext = createContext<BibleReaderContextValue>({
   openScripture: () => {},
+  translation: DEFAULT_TRANSLATION,
+  setTranslation: () => {},
 });
 
-/** Hook for any component to open the Bible reader at a reference. */
+/** Hook for any component to open the Bible reader or read/set the translation. */
 export function useBibleReader() {
   return useContext(BibleReaderContext);
 }
@@ -35,15 +45,38 @@ export function useBibleReader() {
 /**
  * Provider that wires a single BibleReader instance into the app. Place near
  * the root so any descendant can call useBibleReader().openScripture(ref).
+ * Also owns the user's translation choice, persisted to localStorage so the
+ * reader, daily verse, and any other consumer stay in sync across reloads.
  */
 export function BibleReaderProvider({ children }: { children: ReactNode }) {
   const [reference, setReference] = useState<string | null>(null);
+  const [translation, setTranslationState] = useState<string>(() => {
+    try {
+      const stored = localStorage.getItem(TRANSLATION_STORAGE_KEY);
+      if (stored && TRANSLATIONS.some((t) => t.id === stored)) return stored;
+    } catch {
+      // localStorage may be unavailable; fall through to the default.
+    }
+    return DEFAULT_TRANSLATION;
+  });
+
+  const setTranslation = useCallback((id: string) => {
+    setTranslationState(id);
+    try {
+      localStorage.setItem(TRANSLATION_STORAGE_KEY, id);
+    } catch {
+      // Persisted choice is a nicety; failing to write is non-fatal.
+    }
+  }, []);
 
   const openScripture = useCallback((ref: string) => {
     setReference(ref);
   }, []);
 
-  const value = useMemo(() => ({ openScripture }), [openScripture]);
+  const value = useMemo(
+    () => ({ openScripture, translation, setTranslation }),
+    [openScripture, translation, setTranslation],
+  );
 
   return (
     <BibleReaderContext.Provider value={value}>
@@ -66,6 +99,7 @@ interface BibleReaderProps {
  * chapter navigation that wraps across book boundaries.
  */
 function BibleReader({ reference, onClose }: BibleReaderProps) {
+  const { translation, setTranslation } = useBibleReader();
   const initial = useMemo(() => parseReference(reference), [reference]);
   const [book, setBook] = useState<(typeof BIBLE_BOOKS)[number] | null>(
     initial?.book ?? null,
@@ -81,17 +115,23 @@ function BibleReader({ reference, onClose }: BibleReaderProps) {
   const [passage, setPassage] = useState<BiblePassage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [translationPickerOpen, setTranslationPickerOpen] = useState(false);
 
   const reqRef = useRef(0);
   const firstHighlightRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const currentTranslation = useMemo(
+    () => TRANSLATIONS.find((t) => t.id === translation) ?? TRANSLATIONS[0],
+    [translation],
+  );
 
   useEffect(() => {
     if (!book) return;
     const reqId = ++reqRef.current;
     setLoading(true);
     setError(null);
-    fetchChapter(book, chapter)
+    fetchChapter(book, chapter, translation)
       .then((p) => {
         if (reqRef.current !== reqId) return;
         setPassage(p);
@@ -104,7 +144,7 @@ function BibleReader({ reference, onClose }: BibleReaderProps) {
         if (reqRef.current !== reqId) return;
         setLoading(false);
       });
-  }, [book, chapter]);
+  }, [book, chapter, translation]);
 
   // Scroll the first highlighted verse into view once it renders.
   useEffect(() => {
@@ -181,13 +221,53 @@ function BibleReader({ reference, onClose }: BibleReaderProps) {
         >
           <X className="w-6 h-6" />
         </button>
-        <div className="flex-1 min-w-0 text-center">
+        <div className="flex-1 min-w-0 text-center relative">
           <p className="text-base font-medium text-foreground truncate">
             {book} {chapter}
           </p>
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-            King James Version
-          </p>
+          <button
+            type="button"
+            onClick={() => setTranslationPickerOpen((v) => !v)}
+            className="inline-flex items-center gap-0.5 text-[10px] uppercase tracking-wide text-muted-foreground active:text-foreground"
+            aria-label="Change Bible translation"
+          >
+            <span>{currentTranslation.fullLabel}</span>
+            <ChevronDown
+              className={`w-3 h-3 transition-transform ${
+                translationPickerOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+          {translationPickerOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-[71]"
+                onClick={() => setTranslationPickerOpen(false)}
+              />
+              <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1 z-[72] bg-card border border-border rounded-lg shadow-lg max-h-72 overflow-y-auto min-w-[220px] text-left">
+                {TRANSLATIONS.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setTranslation(t.id);
+                      setTranslationPickerOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-3 px-3 py-2 text-sm active:bg-secondary/40 ${
+                      t.id === translation
+                        ? 'text-primary font-medium'
+                        : 'text-card-foreground'
+                    }`}
+                  >
+                    <span className="truncate">{t.fullLabel}</span>
+                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground flex-shrink-0">
+                      {t.shortLabel}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
         <div className="flex items-center gap-1">
           <button

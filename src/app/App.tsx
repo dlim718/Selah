@@ -1232,12 +1232,24 @@ const handleLogin = async (email: string, password: string) => {
           onMarkAsRead={handleMarkAsRead}
           onDelete={handleDeleteNotification}
           onViewEvent={(eventId) => {
+            setViewingUserId(null);
+            setViewingFollowList(null);
+            setSelectedPostId(null);
             setSelectedEventId(eventId);
             setActiveTab('events');
           }}
           onViewPost={(postId) => {
+            setViewingUserId(null);
+            setViewingFollowList(null);
+            setSelectedEventId(null);
             setSelectedPostId(postId);
             setActiveTab('home');
+          }}
+          onViewProfile={(userId) => {
+            setSelectedPostId(null);
+            setSelectedEventId(null);
+            setViewingFollowList(null);
+            setViewingUserId(userId);
           }}
           onAcceptFollowRequest={handleAcceptFollowRequest}
           onDenyFollowRequest={handleDenyFollowRequest}

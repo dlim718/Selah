@@ -13,6 +13,7 @@ const STORAGE_KEY = 'selah.verseOfTheDay';
 interface CachedVerse {
   day: string;
   reference: string;
+  translation: string;
   text: string;
 }
 
@@ -42,11 +43,16 @@ function writeCache(entry: CachedVerse) {
 export function VerseOfTheDay() {
   const reference = verseOfTheDayReference();
   const day = todayKey();
-  const { openScripture } = useBibleReader();
+  const { openScripture, translation } = useBibleReader();
 
   const [passage, setPassage] = useState<BiblePassage | null>(() => {
     const cached = readCache();
-    if (cached && cached.day === day && cached.reference === reference) {
+    if (
+      cached &&
+      cached.day === day &&
+      cached.reference === reference &&
+      cached.translation === translation
+    ) {
       return { reference: cached.reference, text: cached.text, verses: [] };
     }
     return null;
@@ -54,16 +60,33 @@ export function VerseOfTheDay() {
   const [loading, setLoading] = useState(!passage);
   const [error, setError] = useState<string | null>(null);
 
+  // Switching translations invalidates the cached text — drop it so the
+  // effect below fetches the new translation for today's reference.
+  useEffect(() => {
+    setPassage((prev) => {
+      const cached = readCache();
+      if (
+        cached &&
+        cached.day === day &&
+        cached.reference === reference &&
+        cached.translation === translation
+      ) {
+        return { reference: cached.reference, text: cached.text, verses: [] };
+      }
+      return prev && cached && cached.translation === translation ? prev : null;
+    });
+  }, [translation, day, reference]);
+
   useEffect(() => {
     if (passage) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetchPassage(reference)
+    fetchPassage(reference, translation)
       .then((p) => {
         if (cancelled) return;
         setPassage(p);
-        writeCache({ day, reference, text: p.text });
+        writeCache({ day, reference, translation, text: p.text });
       })
       .catch((err: Error) => {
         if (cancelled) return;
@@ -76,7 +99,7 @@ export function VerseOfTheDay() {
     return () => {
       cancelled = true;
     };
-  }, [day, reference, passage]);
+  }, [day, reference, translation, passage]);
 
   const cardClasses = 'rounded-2xl bg-card border border-border p-4';
 

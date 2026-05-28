@@ -41,6 +41,7 @@ interface NotificationsViewProps {
   onDelete: (notificationId: string) => void;
   onViewEvent?: (eventId: string) => void;
   onViewPost?: (postId: string) => void;
+  onViewProfile?: (userId: string) => void;
   onAcceptFollowRequest?: (actorId: string, notificationId: string) => void;
   onDenyFollowRequest?: (actorId: string, notificationId: string) => void;
   actors?: Record<string, { name?: string; photo?: string; avatar?: string }>;
@@ -55,6 +56,7 @@ export function NotificationsView({
   onDelete,
   onViewEvent,
   onViewPost,
+  onViewProfile,
   onAcceptFollowRequest,
   onDenyFollowRequest,
   actors = {},
@@ -129,6 +131,7 @@ export function NotificationsView({
       onMarkAsRead(notification.id);
     }
 
+    // Post-anchored: like, comment, reply, tag, etc. → open that post.
     const isPostType =
       notification.type === 'like' ||
       notification.type === 'comment' ||
@@ -142,7 +145,27 @@ export function NotificationsView({
       return;
     }
 
-    if (notification.type === 'event_reminder' && notification.eventId && onViewEvent) {
+    // Profile-anchored: any follow-related notification → open the actor's profile.
+    const isProfileType =
+      notification.type === 'follow' ||
+      notification.type === 'follow_back' ||
+      notification.type === 'follow_request' ||
+      notification.type === 'follow_accepted' ||
+      notification.type === 'friend_request';
+
+    if (isProfileType && notification.actorId && onViewProfile) {
+      onViewProfile(notification.actorId);
+      onClose();
+      return;
+    }
+
+    // Event-anchored: reminder, invite, update — open the event when it still exists.
+    const isEventType =
+      notification.type === 'event_reminder' ||
+      notification.type === 'event_invite' ||
+      notification.type === 'event_update';
+
+    if (isEventType && notification.eventId && onViewEvent) {
       onViewEvent(notification.eventId);
       onClose();
     }
@@ -185,9 +208,9 @@ export function NotificationsView({
                 <SwipeableRow
                   key={notification.id}
                   onDelete={() => onDelete(notification.id)}
+                  onTap={() => handleNotificationClick(notification)}
                 >
                 <div
-                  onClick={() => handleNotificationClick(notification)}
                   className={`p-4 cursor-pointer active:bg-accent transition-colors ${
                     !notification.read ? 'bg-primary/5' : ''
                   }`}
@@ -306,13 +329,19 @@ export function NotificationsView({
  * The whole row slides left with the finger; release past the commit
  * threshold triggers delete (with an off-screen slide-out for snappy feedback),
  * otherwise the row springs back to 0.
+ *
+ * Taps are dispatched explicitly from pointerup (not the synthesized click
+ * event) — because setPointerCapture during pointerdown causes some browsers,
+ * notably iOS Safari, to skip the click event entirely.
  */
 function SwipeableRow({
   children,
   onDelete,
+  onTap,
 }: {
   children: React.ReactNode;
   onDelete: () => void;
+  onTap?: () => void;
 }) {
   const [dragX, setDragX] = useState(0);
   const [animating, setAnimating] = useState(true);
@@ -321,10 +350,10 @@ function SwipeableRow({
 
   // Commit if the user drags more than ~30% of the row width.
   const COMMIT_RATIO = 0.3;
-  const MIN_DRAG_TO_SUPPRESS_CLICK = 6;
+  const MIN_DRAG_TO_REJECT_TAP = 6;
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    // Ignore drags that start on a button — let the click through to it.
+    // Ignore drags/taps that start on a button — let the button handle them.
     if ((e.target as HTMLElement).closest('button')) return;
     startXRef.current = e.clientX;
     movedRef.current = false;
@@ -335,31 +364,26 @@ function SwipeableRow({
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (startXRef.current === null) return;
     const delta = e.clientX - startXRef.current;
-    if (Math.abs(delta) > MIN_DRAG_TO_SUPPRESS_CLICK) movedRef.current = true;
+    if (Math.abs(delta) > MIN_DRAG_TO_REJECT_TAP) movedRef.current = true;
     // Only allow leftward drag; a small rightward bounce is forgiven.
     setDragX(Math.min(0, delta));
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (startXRef.current === null) return;
+    const wasMoved = movedRef.current;
     startXRef.current = null;
+    movedRef.current = false;
     setAnimating(true);
     const width = e.currentTarget.getBoundingClientRect().width;
     if (-dragX > width * COMMIT_RATIO) {
       // Slide off-screen, then let the parent's data subscription remove the row.
       setDragX(-width);
       onDelete();
-    } else {
-      setDragX(0);
+      return;
     }
-  };
-
-  const suppressClick = (e: React.MouseEvent) => {
-    if (movedRef.current) {
-      e.preventDefault();
-      e.stopPropagation();
-      movedRef.current = false;
-    }
+    setDragX(0);
+    if (!wasMoved && onTap) onTap();
   };
 
   const revealed = Math.min(1, -dragX / 80);
@@ -377,7 +401,6 @@ function SwipeableRow({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        onClickCapture={suppressClick}
         className="relative bg-card"
         style={{
           transform: `translateX(${dragX}px)`,

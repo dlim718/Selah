@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, ChevronRight, Loader2, Search } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, ChevronRight, Loader2, Search } from 'lucide-react';
 import { BIBLE_BOOKS } from './bibleBooks';
 import {
   BOOK_CHAPTERS,
@@ -7,7 +7,9 @@ import {
   buildReference,
   fetchChapter,
   fetchPassage,
+  TRANSLATIONS,
 } from '../../lib/bible';
+import { useBibleReader } from './BibleReader';
 
 type Tab = 'book' | 'chapter' | 'verse';
 
@@ -24,7 +26,13 @@ interface ScriptureSelectorProps {
  * inline. Supports an optional end-verse for ranges (e.g. John 3:16-18).
  */
 export function ScriptureSelector({ value, onChange }: ScriptureSelectorProps) {
+  const { translation, setTranslation } = useBibleReader();
   const [tab, setTab] = useState<Tab>('book');
+  const [translationPickerOpen, setTranslationPickerOpen] = useState(false);
+  const currentTranslation = useMemo(
+    () => TRANSLATIONS.find((t) => t.id === translation) ?? TRANSLATIONS[0],
+    [translation],
+  );
   const [book, setBook] = useState<string | null>(null);
   const [chapter, setChapter] = useState<number | null>(null);
   const [verse, setVerse] = useState<number | null>(null);
@@ -63,7 +71,7 @@ export function ScriptureSelector({ value, onChange }: ScriptureSelectorProps) {
     const reqId = ++chapterReq.current;
     setLoadingChapter(true);
     setChapterError(null);
-    fetchChapter(book, chapter)
+    fetchChapter(book, chapter, translation)
       .then((p) => {
         if (chapterReq.current !== reqId) return;
         setChapterData(p);
@@ -76,7 +84,7 @@ export function ScriptureSelector({ value, onChange }: ScriptureSelectorProps) {
         if (chapterReq.current !== reqId) return;
         setLoadingChapter(false);
       });
-  }, [book, chapter]);
+  }, [book, chapter, translation]);
 
   // When a verse (or range) is selected, fetch just that passage for preview
   // and bubble the canonical reference up to the parent form.
@@ -92,7 +100,7 @@ export function ScriptureSelector({ value, onChange }: ScriptureSelectorProps) {
     const reqId = ++previewReq.current;
     setLoadingPreview(true);
     setPreviewError(null);
-    fetchPassage(reference)
+    fetchPassage(reference, translation)
       .then((p) => {
         if (previewReq.current !== reqId) return;
         setPreview(p);
@@ -108,7 +116,7 @@ export function ScriptureSelector({ value, onChange }: ScriptureSelectorProps) {
     // onChange is intentionally not in deps — caller passes a fresh function
     // each render, which would re-fetch on every parent re-render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book, chapter, verse, verseEnd]);
+  }, [book, chapter, verse, verseEnd, translation]);
 
   const pickBook = (b: string) => {
     setBook(b);
@@ -291,12 +299,59 @@ export function ScriptureSelector({ value, onChange }: ScriptureSelectorProps) {
 
       {(loadingPreview || preview || previewError) && (
         <div className="border-t border-border bg-primary/5 p-3">
-          <div className="flex items-center gap-1.5 mb-1.5 text-primary">
-            <BookOpen className="w-3.5 h-3.5" />
-            <span className="text-xs font-medium">{value || 'Preview'}</span>
+          <div className="flex items-center gap-1.5 mb-1.5">
+            <BookOpen className="w-3.5 h-3.5 text-primary" />
+            <span className="text-xs font-medium text-primary">
+              {value || 'Preview'}
+            </span>
             {preview && !loadingPreview && (
-              <Check className="w-3.5 h-3.5 ml-auto" aria-label="Verse confirmed" />
+              <Check className="w-3.5 h-3.5 text-primary" aria-label="Verse confirmed" />
             )}
+            <div className="relative ml-auto">
+              <button
+                type="button"
+                onClick={() => setTranslationPickerOpen((v) => !v)}
+                className="flex items-center gap-0.5 text-[10px] uppercase tracking-wide text-muted-foreground active:text-foreground"
+                aria-label="Change Bible translation"
+              >
+                <span>{currentTranslation.shortLabel}</span>
+                <ChevronDown
+                  className={`w-3 h-3 transition-transform ${
+                    translationPickerOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {translationPickerOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-[55]"
+                    onClick={() => setTranslationPickerOpen(false)}
+                  />
+                  <div className="absolute right-0 top-full mt-1 z-[56] bg-card border border-border rounded-lg shadow-lg max-h-72 overflow-y-auto min-w-[220px] text-left">
+                    {TRANSLATIONS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          setTranslation(t.id);
+                          setTranslationPickerOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-3 px-3 py-2 text-sm active:bg-secondary/40 ${
+                          t.id === translation
+                            ? 'text-primary font-medium'
+                            : 'text-card-foreground'
+                        }`}
+                      >
+                        <span className="truncate">{t.fullLabel}</span>
+                        <span className="text-[10px] uppercase tracking-wide text-muted-foreground flex-shrink-0">
+                          {t.shortLabel}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
           {loadingPreview && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">

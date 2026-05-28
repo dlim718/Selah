@@ -44,8 +44,34 @@ const API_BASE = 'https://bible-api.com';
 const chapterCache = new Map<string, BiblePassage>();
 const passageCache = new Map<string, BiblePassage>();
 
-async function callApi(reference: string): Promise<BiblePassage> {
-  const url = `${API_BASE}/${encodeURIComponent(reference)}`;
+export interface BibleTranslation {
+  /** bible-api.com translation code (used as the `translation` query param). */
+  id: string;
+  /** Short label for the picker chip, e.g. "KJV". */
+  shortLabel: string;
+  /** Full descriptive label, e.g. "King James Version". */
+  fullLabel: string;
+}
+
+/**
+ * English-language public-domain translations available through bible-api.com.
+ * ESV is *not* listed here because it's copyrighted by Crossway and requires
+ * api.esv.org with a separate API key — a future integration if wanted.
+ */
+export const TRANSLATIONS: BibleTranslation[] = [
+  { id: 'kjv', shortLabel: 'KJV', fullLabel: 'King James Version' },
+  { id: 'web', shortLabel: 'WEB', fullLabel: 'World English Bible' },
+  { id: 'webbe', shortLabel: 'WEBBE', fullLabel: 'WEB British Edition' },
+  { id: 'asv', shortLabel: 'ASV', fullLabel: 'American Standard Version' },
+  { id: 'bbe', shortLabel: 'BBE', fullLabel: 'Bible in Basic English' },
+  { id: 'ylt', shortLabel: 'YLT', fullLabel: "Young's Literal Translation" },
+];
+
+export const DEFAULT_TRANSLATION = 'web';
+
+async function callApi(reference: string, translation: string): Promise<BiblePassage> {
+  const url =
+    `${API_BASE}/${encodeURIComponent(reference)}?translation=${encodeURIComponent(translation)}`;
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`Passage not found: ${reference}`);
@@ -61,21 +87,29 @@ async function callApi(reference: string): Promise<BiblePassage> {
 }
 
 /** Fetch an entire chapter. Used to discover verse counts. */
-export async function fetchChapter(book: string, chapter: number): Promise<BiblePassage> {
-  const key = `${book} ${chapter}`;
+export async function fetchChapter(
+  book: string,
+  chapter: number,
+  translation: string = DEFAULT_TRANSLATION,
+): Promise<BiblePassage> {
+  const key = `${translation}::${book} ${chapter}`;
   const cached = chapterCache.get(key);
   if (cached) return cached;
-  const passage = await callApi(key);
+  const passage = await callApi(`${book} ${chapter}`, translation);
   chapterCache.set(key, passage);
   return passage;
 }
 
 /** Fetch a specific verse or verse range, e.g. "John 3:16" or "John 3:16-18". */
-export async function fetchPassage(reference: string): Promise<BiblePassage> {
-  const cached = passageCache.get(reference);
+export async function fetchPassage(
+  reference: string,
+  translation: string = DEFAULT_TRANSLATION,
+): Promise<BiblePassage> {
+  const key = `${translation}::${reference}`;
+  const cached = passageCache.get(key);
   if (cached) return cached;
-  const passage = await callApi(reference);
-  passageCache.set(reference, passage);
+  const passage = await callApi(reference, translation);
+  passageCache.set(key, passage);
   return passage;
 }
 

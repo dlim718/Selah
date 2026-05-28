@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Home, Users, User, BookOpen, Calendar, Bell } from 'lucide-react';
+import { Home, Users, User, Calendar, Bell } from 'lucide-react';
 import { DevotionFeed } from './components/DevotionFeed';
 import { CreateDevotion } from './components/CreateDevotion';
 import { AccountabilityWidget } from './components/AccountabilityWidget';
@@ -51,6 +51,7 @@ import {
   deleteEvent as deleteEventDoc,
 } from '../lib/events';
 import { EditEvent } from './components/EditEvent';
+import { VerseOfTheDay } from './components/VerseOfTheDay';
 
 type OnboardingScreen = 'welcome' | 'auth' | 'signup' | 'login' | 'profile-setup' | 'complete';
 
@@ -850,18 +851,7 @@ const handleLogin = async (email: string, password: string) => {
             </div>
 
             {/* Verse of the Day */}
-            <div className="rounded-2xl bg-card border border-border p-4">
-              <div className="flex items-center gap-1.5 mb-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-primary" />
-                <p className="text-[11px] uppercase tracking-[0.15em] text-primary">
-                  Verse of the Day
-                </p>
-              </div>
-              <p className="text-sm text-foreground italic leading-relaxed mb-1.5">
-                "For I know the plans I have for you, declares the LORD, plans for welfare and not for evil, to give you a future and a hope."
-              </p>
-              <p className="text-xs text-muted-foreground">— Jeremiah 29:11</p>
-            </div>
+            <VerseOfTheDay />
 
             {/* Feed */}
             <div>

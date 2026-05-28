@@ -2,7 +2,7 @@ import { X, Send, Calendar, Tag, FileText, ImagePlus, MapPin, Check, Plus } from
 import { useState, useRef } from 'react';
 import { toast } from 'sonner';
 import { LOG_TYPES, LogType } from './logTypes';
-import { normalizeScripture } from './bibleBooks';
+import { ScriptureSelector } from './ScriptureSelector';
 
 export type { LogType };
 
@@ -72,22 +72,20 @@ export function CreateDevotion({ onClose, onSubmit, friends }: CreateDevotionPro
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!scripture.trim() || !reflection.trim()) {
-      toast.error('Please fill in scripture and notes');
+    if (!scripture.trim()) {
+      toast.error('Pick a Bible verse for this entry');
       return;
     }
-    const ref = normalizeScripture(scripture);
-    if (!ref.ok) {
-      toast.error(ref.message);
+    if (!reflection.trim()) {
+      toast.error('Add some notes before sharing');
       return;
     }
-    setScripture(ref.value);
     const tagged = taggedFriends
       .map((id) => friends.find((f) => f.id === id))
       .filter((f): f is (typeof friends)[number] => Boolean(f))
       .map((f) => ({ id: f.id, name: f.name }));
     onSubmit({
-      scripture: ref.value,
+      scripture,
       reflection: reflection.trim(),
       logType,
       date,
@@ -167,17 +165,10 @@ export function CreateDevotion({ onClose, onSubmit, friends }: CreateDevotionPro
             </div>
 
             <div>
-              <label htmlFor="scripture" className="block mb-2 text-card-foreground text-sm">
+              <label className="block mb-2 text-card-foreground text-sm">
                 Scripture Reference
               </label>
-              <input
-                id="scripture"
-                type="text"
-                value={scripture}
-                onChange={(e) => setScripture(e.target.value)}
-                placeholder="e.g., John 3:16 or Matthew 5-7"
-                className="w-full px-4 py-3 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-base"
-              />
+              <ScriptureSelector value={scripture} onChange={setScripture} />
             </div>
 
             {/* Tag Friends */}

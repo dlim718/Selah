@@ -5,6 +5,7 @@ interface DevotionFeedProps {
   onOpenPost: (devotionId: string) => void;
   currentUserName?: string;
   onDeletePost?: (devotionId: string) => void;
+  onEditPost?: (devotionId: string) => void;
   onViewProfile?: (userId: string) => void;
   onToggleLike?: (devotionId: string) => void;
 }
@@ -14,6 +15,7 @@ export function DevotionFeed({
   onOpenPost,
   currentUserName,
   onDeletePost,
+  onEditPost,
   onViewProfile,
   onToggleLike,
 }: DevotionFeedProps) {
@@ -26,6 +28,7 @@ export function DevotionFeed({
           onOpenPost={onOpenPost}
           currentUserName={currentUserName}
           onDelete={onDeletePost}
+          onEdit={onEditPost}
           onViewProfile={onViewProfile}
           onToggleLike={onToggleLike}
         />

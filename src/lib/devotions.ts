@@ -4,7 +4,9 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
+  getDoc,
   increment,
   onSnapshot,
   query,
@@ -105,7 +107,88 @@ export async function createDevotion(input: CreateDevotionInput) {
 }
 
 export async function deleteDevotion(devotionId: string) {
-  await deleteDoc(doc(db, 'devotions', devotionId))
+  const ref = doc(db, 'devotions', devotionId)
+  const snap = await getDoc(ref)
+  const photos: string[] = snap.exists() && Array.isArray((snap.data() as any).photos)
+    ? (snap.data() as any).photos
+    : []
+  await deleteDoc(ref)
+  if (photos.length > 0) {
+    const { deleteDevotionPhoto } = await import('./photos')
+    await Promise.all(photos.map((url) => deleteDevotionPhoto(url)))
+  }
+}
+
+export interface UpdateDevotionInput {
+  scripture: string
+  reflection: string
+  logType?: string
+  date?: string
+  location?: string
+  resources?: string
+  taggedFriends?: { id: string; name: string }[]
+  photos?: string[]
+}
+
+export async function updateDevotion(args: {
+  devotionId: string
+  authorId: string
+  author: string
+  input: UpdateDevotionInput
+}) {
+  const ref = doc(db, 'devotions', args.devotionId)
+  const snap = await getDoc(ref)
+  if (!snap.exists()) throw new Error('Post no longer exists.')
+  const existing = snap.data() as any
+  if (existing.authorId !== args.authorId) {
+    throw new Error('You can only edit your own posts.')
+  }
+
+  // For optional fields, write the new value or clear the field entirely
+  // (deleteField) so empty strings don't linger in Firestore.
+  const patch: Record<string, unknown> = {
+    scripture: args.input.scripture,
+    reflection: args.input.reflection,
+    logType: args.input.logType ?? deleteField(),
+    date: args.input.date ?? deleteField(),
+    location: args.input.location ?? deleteField(),
+    resources: args.input.resources ?? deleteField(),
+    taggedFriends:
+      args.input.taggedFriends && args.input.taggedFriends.length > 0
+        ? args.input.taggedFriends
+        : deleteField(),
+    photos:
+      args.input.photos && args.input.photos.length > 0 ? args.input.photos : deleteField(),
+    editedAt: serverTimestamp(),
+  }
+
+  await updateDoc(ref, patch)
+
+  // Notify anyone newly tagged in this edit (skip people who were already
+  // tagged on the original post — they got their notification at create time).
+  const previousTagIds = new Set<string>(
+    Array.isArray(existing.taggedFriends)
+      ? existing.taggedFriends.map((f: any) => f.id).filter(Boolean)
+      : []
+  )
+  const newlyTagged = (args.input.taggedFriends ?? []).filter(
+    (f) => f.id && f.id !== args.authorId && !previousTagIds.has(f.id)
+  )
+  if (newlyTagged.length > 0) {
+    const { createNotification } = await import('./notifications')
+    await Promise.all(
+      newlyTagged.map((f) =>
+        createNotification({
+          userId: f.id,
+          actorId: args.authorId,
+          type: 'tag',
+          title: `${args.author} tagged you in a post`,
+          message: args.input.scripture,
+          postId: args.devotionId,
+        })
+      )
+    )
+  }
 }
 
 /**
@@ -298,6 +381,40 @@ export function subscribeComments(
     },
     (err) => console.error('Comments subscription error:', err)
   )
+}
+
+/**
+ * Compute the current consecutive-day streak from a list of local-ISO
+ * (yyyy-mm-dd) devotion dates. A streak is "current" if today or yesterday
+ * has an entry — that way a user looking at their profile after midnight
+ * but before logging hasn't lost their streak yet.
+ */
+export function computeStreak(dates: (string | undefined)[]): number {
+  const unique = new Set(dates.filter((d): d is string => !!d))
+  if (unique.size === 0) return 0
+
+  const toLocalISO = (d: Date) => {
+    const y = d.getFullYear()
+    const m = String(d.getMonth() + 1).padStart(2, '0')
+    const day = String(d.getDate()).padStart(2, '0')
+    return `${y}-${m}-${day}`
+  }
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const yesterday = new Date(today)
+  yesterday.setDate(yesterday.getDate() - 1)
+
+  let cursor: Date | null = null
+  if (unique.has(toLocalISO(today))) cursor = today
+  else if (unique.has(toLocalISO(yesterday))) cursor = yesterday
+
+  let streak = 0
+  while (cursor && unique.has(toLocalISO(cursor))) {
+    streak++
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  return streak
 }
 
 export function formatDevotionTime(ts: Timestamp | null): string {

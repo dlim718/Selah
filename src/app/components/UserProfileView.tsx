@@ -1,7 +1,8 @@
-import { ArrowLeft, MapPin, Instagram, UserPlus, UserCheck, Lock, BookOpen, Heart, Calendar } from 'lucide-react';
+import { ArrowLeft, MapPin, Instagram, UserPlus, UserCheck, Lock, BookOpen, Calendar } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Devotion } from './DevotionCard';
+import { DevotionFeed } from './DevotionFeed';
 
 export interface PublicUser {
   id: string;
@@ -25,9 +26,16 @@ interface UserProfileViewProps {
   onBack: () => void;
   onToggleFriend: (userId: string) => void;
   onOpenPost?: (devotionId: string) => void;
+  onToggleLike?: (devotionId: string) => void;
 }
 
-export function UserProfileView({ user, onBack, onToggleFriend, onOpenPost }: UserProfileViewProps) {
+export function UserProfileView({
+  user,
+  onBack,
+  onToggleFriend,
+  onOpenPost,
+  onToggleLike,
+}: UserProfileViewProps) {
   const [isFriend, setIsFriend] = useState(user.isFriend);
 
   const handleToggleFriend = () => {
@@ -163,29 +171,11 @@ export function UserProfileView({ user, onBack, onToggleFriend, onOpenPost }: Us
               </p>
             </div>
           ) : user.recentDevotions && user.recentDevotions.length > 0 ? (
-            <div className="space-y-3">
-              {user.recentDevotions.slice(0, 3).map((devotion) => (
-                <div
-                  key={devotion.id}
-                  onClick={() => onOpenPost?.(devotion.id)}
-                  className="bg-card border border-border rounded-lg p-4 cursor-pointer active:opacity-80 transition-opacity"
-                >
-                  <div className="mb-2 p-2 bg-secondary/50 rounded-md border-l-4 border-primary">
-                    <p className="text-sm font-medium text-primary">{devotion.scripture}</p>
-                  </div>
-                  <p className="text-sm text-card-foreground line-clamp-2 mb-2">
-                    {devotion.reflection}
-                  </p>
-                  <div className="flex items-center gap-4 text-muted-foreground text-xs">
-                    <div className="flex items-center gap-1">
-                      <Heart className="w-3.5 h-3.5" />
-                      <span>{devotion.likes}</span>
-                    </div>
-                    <span>{devotion.timestamp}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <DevotionFeed
+              devotions={user.recentDevotions}
+              onOpenPost={(id) => onOpenPost?.(id)}
+              onToggleLike={onToggleLike}
+            />
           ) : (
             <div className="bg-card border border-border rounded-lg p-8 text-center">
               <BookOpen className="w-12 h-12 text-muted-foreground mx-auto mb-3" />

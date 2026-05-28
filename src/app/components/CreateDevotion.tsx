@@ -1,8 +1,9 @@
-import { X, Send, Calendar, Tag, FileText, ImagePlus, MapPin, Check, Plus } from 'lucide-react';
+import { X, Send, Calendar, Tag, FileText, ImagePlus, MapPin, Check, Plus, Loader2 } from 'lucide-react';
 import { useState, useRef } from 'react';
 import { toast } from 'sonner';
 import { LOG_TYPES, LogType } from './logTypes';
 import { ScriptureSelector } from './ScriptureSelector';
+import { deleteDevotionPhoto, uploadDevotionPhoto } from '../../lib/photos';
 
 export type { LogType };
 
@@ -19,11 +20,13 @@ interface CreateDevotionProps {
     photos?: string[];
   }) => void;
   friends: { id: string; name: string; avatar: string }[];
+  /** UID of the signed-in user — used to namespace uploaded photos in Storage. */
+  uid: string;
 }
 
 const MAX_PHOTOS = 4;
 
-export function CreateDevotion({ onClose, onSubmit, friends }: CreateDevotionProps) {
+export function CreateDevotion({ onClose, onSubmit, friends, uid }: CreateDevotionProps) {
   const [step, setStep] = useState<'type' | 'details'>('type');
   const [logType, setLogType] = useState<LogType>('quiet-time');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
@@ -33,28 +36,38 @@ export function CreateDevotion({ onClose, onSubmit, friends }: CreateDevotionPro
   const [resources, setResources] = useState('');
   const [taggedFriends, setTaggedFriends] = useState<string[]>([]);
   const [photos, setPhotos] = useState<string[]>([]);
+  const [processingPhotos, setProcessingPhotos] = useState(0);
   const [isPrivate, setIsPrivate] = useState(false);
   const [showFriendSelector, setShowFriendSelector] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files) return;
-    Array.from(files).forEach((file) => {
-      if (!file.type.startsWith('image/')) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        setPhotos((prev) =>
-          prev.length >= MAX_PHOTOS ? prev : [...prev, reader.result as string]
-        );
-      };
-      reader.readAsDataURL(file);
-    });
     e.target.value = '';
+    if (!files) return;
+    const images = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    if (images.length === 0) return;
+    setProcessingPhotos((n) => n + images.length);
+    await Promise.all(
+      images.map(async (file) => {
+        try {
+          const url = await uploadDevotionPhoto(file, uid);
+          setPhotos((prev) => (prev.length >= MAX_PHOTOS ? prev : [...prev, url]));
+        } catch (err) {
+          console.error('Photo upload failed:', err);
+          toast.error('Could not upload that photo.');
+        } finally {
+          setProcessingPhotos((n) => n - 1);
+        }
+      })
+    );
   };
 
   const removePhoto = (index: number) => {
+    const removed = photos[index];
     setPhotos((prev) => prev.filter((_, i) => i !== index));
+    // Fire-and-forget — orphan cleanup is best-effort.
+    if (removed) deleteDevotionPhoto(removed);
   };
 
   const handleSelectType = (type: LogType) => {
@@ -78,6 +91,10 @@ export function CreateDevotion({ onClose, onSubmit, friends }: CreateDevotionPro
     }
     if (!reflection.trim()) {
       toast.error('Add some notes before sharing');
+      return;
+    }
+    if (processingPhotos > 0) {
+      toast.error('Hold on — still uploading your photos.');
       return;
     }
     const tagged = taggedFriends
@@ -341,7 +358,16 @@ export function CreateDevotion({ onClose, onSubmit, friends }: CreateDevotionPro
                     </button>
                   </div>
                 ))}
-                {photos.length < MAX_PHOTOS && (
+                {Array.from({ length: processingPhotos }).map((_, i) => (
+                  <div
+                    key={`processing-${i}`}
+                    className="w-20 h-20 rounded-lg border border-border bg-secondary/40 flex items-center justify-center text-muted-foreground"
+                    aria-label="Processing photo"
+                  >
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  </div>
+                ))}
+                {photos.length + processingPhotos < MAX_PHOTOS && (
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}

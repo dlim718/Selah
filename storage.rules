@@ -1,0 +1,18 @@
+rules_version = '2';
+
+// Photos attached to devotions. Path convention: devotions/{uid}/{filename}
+// where {uid} is the author. Privacy of the underlying post is enforced by
+// Firestore rules — the photo URL is effectively a capability that's only
+// discoverable via a devotion document the viewer is allowed to read.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /devotions/{userId}/{fileName} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

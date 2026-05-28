@@ -1,4 +1,4 @@
-import { Camera, MapPin, BookOpen, Check } from 'lucide-react';
+import { Camera, MapPin, Check } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { UserProfile } from './EditProfile';
@@ -13,7 +13,6 @@ export function ProfileSetupScreen({ onComplete }: ProfileSetupScreenProps) {
   const [username, setUsername] = useState('');
   const [avatar, setAvatar] = useState('');
   const [city, setCity] = useState('');
-  const [favoriteVerse, setFavoriteVerse] = useState('');
   const [bio, setBio] = useState('');
 
   const handleChangeAvatar = () => {
@@ -42,7 +41,7 @@ export function ProfileSetupScreen({ onComplete }: ProfileSetupScreenProps) {
       avatar: avatar.trim() || name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2),
       city: city.trim(),
       instagram: '',
-      favoriteVerse: favoriteVerse.trim(),
+      favoriteVerse: '',
       bio: bio.trim(),
     });
   };
@@ -174,23 +173,6 @@ export function ProfileSetupScreen({ onComplete }: ProfileSetupScreenProps) {
               </div>
             </div>
 
-            {/* Favorite Verse */}
-            <div className="mb-4">
-              <label htmlFor="favoriteVerse" className="block mb-2 text-card-foreground text-sm">
-                Favorite Verse
-              </label>
-              <div className="relative">
-                <BookOpen className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground pointer-events-none" />
-                <input
-                  id="favoriteVerse"
-                  type="text"
-                  value={favoriteVerse}
-                  onChange={(e) => setFavoriteVerse(e.target.value)}
-                  placeholder="e.g., Jeremiah 29:11"
-                  className="w-full pl-11 pr-4 py-3 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-base"
-                />
-              </div>
-            </div>
           </div>
 
           <div className="space-y-3">

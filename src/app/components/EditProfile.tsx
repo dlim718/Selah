@@ -32,7 +32,6 @@ export function EditProfile({ profile, onClose, onSave, onSignOut }: EditProfile
   const [photo, setPhoto] = useState(profile.photo || '');
   const [city, setCity] = useState(profile.city);
   const [instagram, setInstagram] = useState(profile.instagram);
-  const [favoriteVerse, setFavoriteVerse] = useState(profile.favoriteVerse);
   const [bio, setBio] = useState(profile.bio);
   const [isPrivate, setIsPrivate] = useState(profile.isPrivate);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -91,7 +90,7 @@ export function EditProfile({ profile, onClose, onSave, onSignOut }: EditProfile
       photo: photo || undefined,
       city: city.trim(),
       instagram: instagram.trim(),
-      favoriteVerse: favoriteVerse.trim(),
+      favoriteVerse: profile.favoriteVerse,
       bio: bio.trim(),
       isPrivate,
     });
@@ -262,21 +261,6 @@ export function EditProfile({ profile, onClose, onSave, onSignOut }: EditProfile
                 className="w-full pl-8 pr-4 py-3 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-base"
               />
             </div>
-          </div>
-
-          {/* Favorite Verse */}
-          <div>
-            <label htmlFor="favoriteVerse" className="block mb-2 text-card-foreground text-sm">
-              Favorite Verse
-            </label>
-            <input
-              id="favoriteVerse"
-              type="text"
-              value={favoriteVerse}
-              onChange={(e) => setFavoriteVerse(e.target.value)}
-              placeholder="e.g., Jeremiah 29:11"
-              className="w-full px-4 py-3 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-base"
-            />
           </div>
 
           {/* Privacy Setting */}

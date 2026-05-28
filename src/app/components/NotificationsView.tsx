@@ -1,4 +1,5 @@
-import { X, Calendar, Heart, MessageCircle, UserPlus, Check, XIcon, Bell } from 'lucide-react';
+import { X, Calendar, Heart, MessageCircle, UserPlus, Check, XIcon, Bell, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 export type NotificationType =
@@ -36,6 +37,7 @@ interface NotificationsViewProps {
   onAcceptEvent: (eventId: string, notificationId: string) => void;
   onDeclineEvent: (notificationId: string) => void;
   onMarkAsRead: (notificationId: string) => void;
+  onDelete: (notificationId: string) => void;
   onViewEvent?: (eventId: string) => void;
   onAcceptFollowRequest?: (actorId: string, notificationId: string) => void;
   onDenyFollowRequest?: (actorId: string, notificationId: string) => void;
@@ -47,6 +49,7 @@ export function NotificationsView({
   onAcceptEvent,
   onDeclineEvent,
   onMarkAsRead,
+  onDelete,
   onViewEvent,
   onAcceptFollowRequest,
   onDenyFollowRequest,
@@ -118,8 +121,11 @@ export function NotificationsView({
           ) : (
             <div className="divide-y divide-border">
               {notifications.map((notification) => (
-                <div
+                <SwipeableRow
                   key={notification.id}
+                  onDelete={() => onDelete(notification.id)}
+                >
+                <div
                   onClick={() => handleNotificationClick(notification)}
                   className={`p-4 cursor-pointer active:bg-accent transition-colors ${
                     !notification.read ? 'bg-primary/5' : ''
@@ -204,10 +210,102 @@ export function NotificationsView({
                     </div>
                   </div>
                 </div>
+                </SwipeableRow>
               ))}
             </div>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * iOS-style swipe-left-to-delete. `touch-action: pan-y` lets the browser keep
+ * handling vertical list-scrolling natively while we own horizontal drags.
+ * The whole row slides left with the finger; release past the commit
+ * threshold triggers delete (with an off-screen slide-out for snappy feedback),
+ * otherwise the row springs back to 0.
+ */
+function SwipeableRow({
+  children,
+  onDelete,
+}: {
+  children: React.ReactNode;
+  onDelete: () => void;
+}) {
+  const [dragX, setDragX] = useState(0);
+  const [animating, setAnimating] = useState(true);
+  const startXRef = useRef<number | null>(null);
+  const movedRef = useRef(false);
+
+  // Commit if the user drags more than ~30% of the row width.
+  const COMMIT_RATIO = 0.3;
+  const MIN_DRAG_TO_SUPPRESS_CLICK = 6;
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Ignore drags that start on a button — let the click through to it.
+    if ((e.target as HTMLElement).closest('button')) return;
+    startXRef.current = e.clientX;
+    movedRef.current = false;
+    setAnimating(false);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (startXRef.current === null) return;
+    const delta = e.clientX - startXRef.current;
+    if (Math.abs(delta) > MIN_DRAG_TO_SUPPRESS_CLICK) movedRef.current = true;
+    // Only allow leftward drag; a small rightward bounce is forgiven.
+    setDragX(Math.min(0, delta));
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (startXRef.current === null) return;
+    startXRef.current = null;
+    setAnimating(true);
+    const width = e.currentTarget.getBoundingClientRect().width;
+    if (-dragX > width * COMMIT_RATIO) {
+      // Slide off-screen, then let the parent's data subscription remove the row.
+      setDragX(-width);
+      onDelete();
+    } else {
+      setDragX(0);
+    }
+  };
+
+  const suppressClick = (e: React.MouseEvent) => {
+    if (movedRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      movedRef.current = false;
+    }
+  };
+
+  const revealed = Math.min(1, -dragX / 80);
+
+  return (
+    <div className="relative overflow-hidden">
+      <div
+        className="absolute inset-0 bg-destructive flex items-center justify-end px-6 text-destructive-foreground pointer-events-none"
+        style={{ opacity: revealed }}
+      >
+        <Trash2 className="w-5 h-5" />
+      </div>
+      <div
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onClickCapture={suppressClick}
+        className="relative bg-card"
+        style={{
+          transform: `translateX(${dragX}px)`,
+          transition: animating ? 'transform 200ms ease-out' : 'none',
+          touchAction: 'pan-y',
+        }}
+      >
+        {children}
       </div>
     </div>
   );

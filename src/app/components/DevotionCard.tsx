@@ -1,4 +1,4 @@
-import { Heart, MessageCircle, BookOpen, Trash2, Users, MapPin, Link2 } from 'lucide-react';
+import { Heart, MessageCircle, BookOpen, Pencil, Trash2, Users, MapPin, Link2 } from 'lucide-react';
 import { useState } from 'react';
 import { getLogType, LogType } from './logTypes';
 import { PhotoLightbox } from './PhotoLightbox';
@@ -42,9 +42,10 @@ export interface Devotion {
 interface DevotionCardProps {
   devotion: Devotion;
   onOpenPost: (devotionId: string) => void;
-  /** Name of the signed-in user; enables delete on their own posts. */
+  /** Name of the signed-in user; enables edit/delete on their own posts. */
   currentUserName?: string;
   onDelete?: (devotionId: string) => void;
+  onEdit?: (devotionId: string) => void;
   onViewProfile?: (userId: string) => void;
   onToggleLike?: (devotionId: string) => void;
 }
@@ -54,6 +55,7 @@ export function DevotionCard({
   onOpenPost,
   currentUserName,
   onDelete,
+  onEdit,
   onViewProfile,
   onToggleLike,
 }: DevotionCardProps) {
@@ -61,7 +63,9 @@ export function DevotionCard({
   const likes = devotion.likes;
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const canDelete = !!onDelete && !!currentUserName && devotion.author === currentUserName;
+  const isAuthor = !!currentUserName && devotion.author === currentUserName;
+  const canDelete = !!onDelete && isAuthor;
+  const canEdit = !!onEdit && isAuthor;
 
   const logType = getLogType(devotion.logType);
   const LogTypeIcon = logType.icon;
@@ -95,6 +99,18 @@ export function DevotionCard({
               : devotion.timestamp}
           </p>
         </div>
+        {canEdit && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit!(devotion.id);
+            }}
+            aria-label="Edit devotion"
+            className="flex-shrink-0 p-1.5 rounded-lg text-muted-foreground active:text-foreground transition-colors"
+          >
+            <Pencil className="w-4 h-4" />
+          </button>
+        )}
         {canDelete && (
           <button
             onClick={(e) => {

@@ -50,6 +50,7 @@ interface ProfileTabProps {
   devotions: Devotion[];
   onOpenPost: (devotionId: string) => void;
   onDeletePost: (devotionId: string) => void;
+  onEditPost?: (devotionId: string) => void;
   onViewProfile: (userId: string) => void;
   onViewFollowList: (type: 'followers' | 'following') => void;
   onToggleLike?: (devotionId: string) => void;
@@ -61,6 +62,7 @@ export function ProfileTab({
   devotions,
   onOpenPost,
   onDeletePost,
+  onEditPost,
   onViewProfile,
   onViewFollowList,
   onToggleLike,
@@ -177,7 +179,7 @@ export function ProfileTab({
             {(profile.city || profile.instagram) && (
               <div className="space-y-2">
                 {profile.city && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
                     <MapPin className="w-4 h-4 text-primary flex-shrink-0" />
                     <span className="truncate">{profile.city}</span>
                   </div>
@@ -187,7 +189,7 @@ export function ProfileTab({
                     href={`https://instagram.com/${profile.instagram}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 text-sm text-primary"
+                    className="flex items-center justify-center gap-2 text-sm text-primary"
                   >
                     <Instagram className="w-4 h-4 flex-shrink-0" />
                     <span className="truncate">@{profile.instagram}</span>
@@ -364,6 +366,7 @@ export function ProfileTab({
               onOpenPost={onOpenPost}
               currentUserName={profile.name}
               onDeletePost={onDeletePost}
+              onEditPost={onEditPost}
               onViewProfile={onViewProfile}
               onToggleLike={onToggleLike}
             />

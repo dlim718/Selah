@@ -34,6 +34,8 @@ import {
 import {
   createDevotion as createDevotionDoc,
   deleteDevotion as deleteDevotionDoc,
+  updateDevotion as updateDevotionDoc,
+  UpdateDevotionInput,
   subscribeFeed,
   subscribeComments,
   addComment as addCommentDoc,
@@ -41,6 +43,7 @@ import {
   toggleLike as toggleLikeDoc,
   toggleCommentLike as toggleCommentLikeDoc,
   formatDevotionTime,
+  computeStreak,
 } from '../lib/devotions';
 import {
   createEvent as createEventDoc,
@@ -50,10 +53,33 @@ import {
   updateEvent as updateEventDoc,
   deleteEvent as deleteEventDoc,
 } from '../lib/events';
+import {
+  changeUsername,
+  reserveUsername,
+  UsernameTakenError,
+} from '../lib/usernames';
 import { EditEvent } from './components/EditEvent';
+import { EditDevotion } from './components/EditDevotion';
 import { VerseOfTheDay } from './components/VerseOfTheDay';
 
 type OnboardingScreen = 'welcome' | 'auth' | 'signup' | 'login' | 'profile-setup' | 'complete';
+
+function friendlySignUpError(error: { code?: string; message?: string }): string {
+  switch (error?.code) {
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Try logging in instead.';
+    case 'auth/invalid-email':
+      return 'That email address looks invalid.';
+    case 'auth/weak-password':
+      return 'Password is too weak — pick something longer.';
+    case 'auth/operation-not-allowed':
+      return 'Email sign-up is currently disabled. Try signing in with Google or Apple.';
+    case 'auth/network-request-failed':
+      return 'Network error. Check your connection and try again.';
+    default:
+      return error?.message ?? 'Could not create your account. Please try again.';
+  }
+}
 
 export default function App() {
   const [onboardingScreen, setOnboardingScreen] = useState<OnboardingScreen>('welcome');
@@ -68,6 +94,7 @@ export default function App() {
   const [viewingFollowList, setViewingFollowList] = useState<'followers' | 'following' | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const { user, profile, loading } = useAuthUser();
 
   const emptyProfile: UserProfile = {
@@ -270,6 +297,42 @@ const [userProfile, setUserProfile] = useState<UserProfile>(emptyProfile);
     return () => unsub();
   }, [isAuthenticated, user, userProfile.following]);
 
+  // Devotions for the user currently being viewed in UserProfileView. We can't
+  // derive these from the home `devotions` list because that only contains
+  // people the signed-in user follows.
+  const [viewedUserDevotions, setViewedUserDevotions] = useState<Devotion[]>([]);
+
+  useEffect(() => {
+    if (!viewingUserId || !user) {
+      setViewedUserDevotions([]);
+      return;
+    }
+    const unsub = subscribeFeed([viewingUserId], (stored) => {
+      setViewedUserDevotions(
+        stored.map((d) => ({
+          id: d.id,
+          author: d.author,
+          authorAvatar: d.authorAvatar,
+          authorPhoto: d.authorPhoto,
+          scripture: d.scripture,
+          reflection: d.reflection,
+          logType: d.logType as Devotion['logType'],
+          date: d.date,
+          location: d.location,
+          resources: d.resources,
+          taggedFriends: d.taggedFriends,
+          photos: d.photos,
+          timestamp: formatDevotionTime(d.createdAt),
+          likes: d.likedBy.length,
+          comments: d.commentCount,
+          isLiked: d.likedBy.includes(user.uid),
+          authorId: d.authorId,
+        }))
+      );
+    });
+    return () => unsub();
+  }, [viewingUserId, user]);
+
   const handleCreateDevotion = async (newDevotion: {
     scripture: string;
     reflection: string;
@@ -318,6 +381,16 @@ const [userProfile, setUserProfile] = useState<UserProfile>(emptyProfile);
       console.error('Failed to delete devotion:', err);
       toast.error(err?.message ?? 'Could not delete post.');
     }
+  };
+
+  const handleEditDevotion = async (input: UpdateDevotionInput) => {
+    if (!user || !editingPostId) return;
+    await updateDevotionDoc({
+      devotionId: editingPostId,
+      authorId: user.uid,
+      author: userProfile.name,
+      input,
+    });
   };
 
   const photoFor = (authorId?: string, fallback?: string) => {
@@ -412,9 +485,22 @@ const [userProfile, setUserProfile] = useState<UserProfile>(emptyProfile);
 
   const handleSaveProfile = async (profile: UserProfile) => {
     if (!user) return;
+    const { name, username, avatar, photo, city, instagram, favoriteVerse, bio, isPrivate } = profile;
+    // Reserve the new handle before touching the user doc so a name collision
+    // doesn't leave the UI showing an unsaved profile.
+    try {
+      await changeUsername(user.uid, userProfile.username ?? '', username);
+    } catch (err: any) {
+      if (err instanceof UsernameTakenError) {
+        toast.error(err.message);
+      } else {
+        console.error('Failed to reserve username:', err);
+        toast.error(err?.message ?? 'Could not save profile changes.');
+      }
+      return;
+    }
     setUserProfile(profile);
     try {
-      const { name, username, avatar, photo, city, instagram, favoriteVerse, bio, isPrivate } = profile;
       await setDoc(
         doc(db, 'users', user.uid),
         { name, username, avatar, photo: photo ?? '', city, instagram, favoriteVerse, bio, isPrivate },
@@ -618,6 +704,13 @@ const [userProfile, setUserProfile] = useState<UserProfile>(emptyProfile);
     );
   };
 
+  const handleDeleteNotification = (notificationId: string) => {
+    deleteNotification(notificationId).catch((err) => {
+      console.error('Failed to delete notification:', err);
+      toast.error('Could not delete that notification.');
+    });
+  };
+
   const unreadNotifications = notifications.filter((n) => !n.read).length;
 
   const greetingHour = new Date().getHours();
@@ -631,8 +724,9 @@ const [userProfile, setUserProfile] = useState<UserProfile>(emptyProfile);
   const handleSignUp = async (email: string, password: string) => {
   try {
     await signUpWithEmail(email, password, 'New User')
-  } catch (error) {
+  } catch (error: any) {
     console.error('Sign up failed:', error)
+    toast.error(friendlySignUpError(error))
   }
 }
 
@@ -683,6 +777,18 @@ const handleLogin = async (email: string, password: string) => {
 
     if (!user) {
       toast.error('You must be signed in to complete setup.');
+      return;
+    }
+
+    try {
+      await reserveUsername(user.uid, fullProfile.username);
+    } catch (err: any) {
+      if (err instanceof UsernameTakenError) {
+        toast.error(err.message);
+      } else {
+        console.error('Username reservation failed:', err);
+        toast.error(err?.message ?? 'Could not save profile. Please try again.');
+      }
       return;
     }
 
@@ -823,10 +929,14 @@ const handleLogin = async (email: string, password: string) => {
             user={{
               ...allUsers[viewingUserId],
               isFriend: friends.includes(viewingUserId),
+              totalDevotions: viewedUserDevotions.length,
+              streak: computeStreak(viewedUserDevotions.map((d) => d.date)),
+              recentDevotions: viewedUserDevotions,
             }}
             onBack={() => setViewingUserId(null)}
             onToggleFriend={handleToggleFriend}
             onOpenPost={handleOpenPost}
+            onToggleLike={handleToggleLike}
           />
         ) : selectedPostId && selectedDevotion ? (
           <PostDetailView
@@ -839,6 +949,11 @@ const handleLogin = async (email: string, password: string) => {
             currentUserPhoto={userProfile.photo}
             onToggleLike={handleToggleLike}
             onToggleCommentLike={handleToggleCommentLike}
+            onEdit={
+              user && selectedDevotion.authorId === user.uid
+                ? () => setEditingPostId(selectedDevotion.id)
+                : undefined
+            }
           />
         ) : activeTab === 'home' ? (
           <div className="p-4 space-y-5">
@@ -861,6 +976,7 @@ const handleLogin = async (email: string, password: string) => {
                 onOpenPost={handleOpenPost}
                 currentUserName={userProfile.name}
                 onDeletePost={handleDeleteDevotion}
+                onEditPost={setEditingPostId}
                 onViewProfile={handleViewProfile}
                 onToggleLike={handleToggleLike}
               />
@@ -890,6 +1006,7 @@ const handleLogin = async (email: string, password: string) => {
             devotions={enrichedDevotions.filter((d) => d.author === userProfile.name)}
             onOpenPost={handleOpenPost}
             onDeletePost={handleDeleteDevotion}
+            onEditPost={setEditingPostId}
             onViewProfile={handleViewProfile}
             onViewFollowList={setViewingFollowList}
             onToggleLike={handleToggleLike}
@@ -977,10 +1094,11 @@ const handleLogin = async (email: string, password: string) => {
       </nav>
 
       {/* Create Devotion Modal */}
-      {showCreateDevotion && (
+      {showCreateDevotion && user && (
         <CreateDevotion
           onClose={() => setShowCreateDevotion(false)}
           onSubmit={handleCreateDevotion}
+          uid={user.uid}
           friends={friends
             .map((uid) => allUsers[uid])
             .filter((u): u is PublicUser => Boolean(u))
@@ -1019,6 +1137,24 @@ const handleLogin = async (email: string, password: string) => {
         />
       )}
 
+      {/* Edit Devotion Modal */}
+      {editingPostId && user && (() => {
+        const editingPost = enrichedDevotions.find((d) => d.id === editingPostId);
+        if (!editingPost) return null;
+        return (
+          <EditDevotion
+            devotion={editingPost}
+            onClose={() => setEditingPostId(null)}
+            onSubmit={handleEditDevotion}
+            uid={user.uid}
+            friends={friends
+              .map((uid) => allUsers[uid])
+              .filter((u): u is PublicUser => Boolean(u))
+              .map((u) => ({ id: u.id, name: u.name, avatar: u.avatar }))}
+          />
+        );
+      })()}
+
       {/* Notifications */}
       {showNotifications && (
         <NotificationsView
@@ -1027,6 +1163,7 @@ const handleLogin = async (email: string, password: string) => {
           onAcceptEvent={handleAcceptEventInvite}
           onDeclineEvent={handleDeclineEventInvite}
           onMarkAsRead={handleMarkAsRead}
+          onDelete={handleDeleteNotification}
           onViewEvent={(eventId) => {
             setSelectedEventId(eventId);
             setActiveTab('events');

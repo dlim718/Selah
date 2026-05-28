@@ -1,4 +1,4 @@
-import { ArrowLeft, Heart, MessageCircle, Share2, BookOpen, Send, Users, Trash2, MapPin, Link2, X, CornerDownRight } from 'lucide-react';
+import { ArrowLeft, Heart, MessageCircle, Share2, BookOpen, Send, Users, Trash2, Pencil, MapPin, Link2, X, CornerDownRight } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Devotion, formatPostDate } from './DevotionCard';
@@ -16,6 +16,8 @@ interface PostDetailViewProps {
   currentUserPhoto?: string;
   onToggleLike?: (devotionId: string) => void;
   onToggleCommentLike?: (commentId: string) => void;
+  /** When provided, shows an edit affordance — caller decides who can edit. */
+  onEdit?: () => void;
 }
 
 export function PostDetailView({
@@ -28,6 +30,7 @@ export function PostDetailView({
   currentUserPhoto,
   onToggleLike,
   onToggleCommentLike,
+  onEdit,
 }: PostDetailViewProps) {
   const isLiked = devotion.isLiked || false;
   const likes = devotion.likes;
@@ -81,6 +84,15 @@ export function PostDetailView({
           <ArrowLeft className="w-6 h-6" />
         </button>
         <h2 className="text-lg text-foreground">Post</h2>
+        {onEdit && (
+          <button
+            onClick={onEdit}
+            aria-label="Edit post"
+            className="ml-auto p-1.5 rounded-lg text-muted-foreground active:text-foreground transition-colors"
+          >
+            <Pencil className="w-5 h-5" />
+          </button>
+        )}
       </header>
 
       {/* Content */}

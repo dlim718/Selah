@@ -38,6 +38,7 @@ export function ScriptureSelector({ value, onChange }: ScriptureSelectorProps) {
   const [preview, setPreview] = useState<BiblePassage | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewExpanded, setPreviewExpanded] = useState(false);
 
   // Track the latest in-flight requests so stale responses don't overwrite
   // newer state when the user clicks quickly through chapters/verses.
@@ -86,6 +87,7 @@ export function ScriptureSelector({ value, onChange }: ScriptureSelectorProps) {
     }
     const reference = buildReference(book, chapter, verse, verseEnd ?? undefined);
     onChange(reference);
+    setPreviewExpanded(false);
 
     const reqId = ++previewReq.current;
     setLoadingPreview(true);
@@ -305,11 +307,28 @@ export function ScriptureSelector({ value, onChange }: ScriptureSelectorProps) {
           {previewError && (
             <p className="text-xs text-destructive">{previewError}</p>
           )}
-          {preview && !loadingPreview && (
-            <p className="text-sm text-card-foreground leading-relaxed">
-              {preview.text}
-            </p>
-          )}
+          {preview && !loadingPreview && (() => {
+            const PREVIEW_CHAR_LIMIT = 280;
+            const tooLong = preview.text.length > PREVIEW_CHAR_LIMIT;
+            const shown =
+              !tooLong || previewExpanded
+                ? preview.text
+                : preview.text.slice(0, PREVIEW_CHAR_LIMIT).trimEnd() + '…';
+            return (
+              <>
+                <p className="text-sm text-card-foreground leading-relaxed">{shown}</p>
+                {tooLong && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewExpanded((v) => !v)}
+                    className="mt-1 text-xs font-medium text-primary active:opacity-70"
+                  >
+                    {previewExpanded ? 'See less' : 'See more'}
+                  </button>
+                )}
+              </>
+            );
+          })()}
         </div>
       )}
     </div>

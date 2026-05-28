@@ -1,4 +1,4 @@
-import { Heart, MessageCircle, BookOpen, Pencil, Trash2, Users, MapPin, Link2 } from 'lucide-react';
+import { Heart, MessageCircle, BookOpen, Pencil, Trash2, MapPin, Link2 } from 'lucide-react';
 import { useState } from 'react';
 import { getLogType, LogType } from './logTypes';
 import { PhotoLightbox } from './PhotoLightbox';
@@ -137,40 +137,38 @@ export function DevotionCard({
         </span>
       </div>
 
-      <div className="flex items-center gap-1.5 mb-1.5">
-        <BookOpen className="w-3.5 h-3.5 text-primary flex-shrink-0" />
-        <p className="text-sm font-medium text-primary truncate">{devotion.scripture}</p>
+      <div className="bg-primary/5 border-l-2 border-primary/50 rounded-r-md px-3 py-2 mb-3">
+        <div className="flex items-center gap-1.5">
+          <BookOpen className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+          <p className="text-sm font-semibold text-primary truncate">{devotion.scripture}</p>
+        </div>
       </div>
 
-      {devotion.taggedFriends && devotion.taggedFriends.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-1 gap-y-1 mb-2 text-xs text-muted-foreground">
-          <Users className="w-3.5 h-3.5 flex-shrink-0" />
-          <span>with</span>
-          {devotion.taggedFriends.map((f, i) => (
-            <span key={f.id}>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onViewProfile?.(f.id);
-                }}
-                className="text-primary font-medium active:opacity-70"
-              >
-                {f.name}
-              </button>
-              {i < devotion.taggedFriends!.length - 1 && <span>,</span>}
-            </span>
+      {(devotion.location || (devotion.taggedFriends && devotion.taggedFriends.length > 0)) && (
+        <div className="flex flex-wrap items-center gap-1.5 mb-3">
+          {devotion.location && (
+            <div className="flex items-center gap-1 text-xs text-muted-foreground bg-secondary/50 rounded-full px-2.5 py-1">
+              <MapPin className="w-3 h-3 text-primary" />
+              <span className="max-w-[160px] truncate">{devotion.location}</span>
+            </div>
+          )}
+          {devotion.taggedFriends?.map((f) => (
+            <button
+              key={f.id}
+              onClick={(e) => {
+                e.stopPropagation();
+                onViewProfile?.(f.id);
+              }}
+              className="flex items-center gap-1 text-xs text-primary bg-primary/10 rounded-full px-2.5 py-1 active:opacity-70 transition-opacity"
+            >
+              <span className="font-medium">@{f.name.split(' ')[0]}</span>
+            </button>
           ))}
         </div>
       )}
 
-      {devotion.location && (
-        <div className="flex items-center gap-1.5 mb-2 text-xs text-muted-foreground">
-          <MapPin className="w-3.5 h-3.5 text-primary flex-shrink-0" />
-          <span className="truncate">{devotion.location}</span>
-        </div>
-      )}
-
       <p className="text-sm text-foreground/90 leading-relaxed mb-3 line-clamp-3">
+        <span className="font-semibold text-foreground">Notes: </span>
         {devotion.reflection}
       </p>
 

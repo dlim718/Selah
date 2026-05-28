@@ -1,6 +1,7 @@
 import { ArrowLeft, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { sendPasswordReset } from '../../lib/auth';
 
 interface LoginScreenProps {
   onBack: () => void;
@@ -11,6 +12,7 @@ export function LoginScreen({ onBack, onLogin }: LoginScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [sendingReset, setSendingReset] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,6 +23,37 @@ export function LoginScreen({ onBack, onLogin }: LoginScreenProps) {
     }
 
     onLogin(email, password);
+  };
+
+  const handleForgotPassword = async () => {
+    let target = email.trim();
+    if (!target) {
+      target = (window.prompt('Enter your email to receive a reset link:') ?? '').trim();
+      if (!target) return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(target)) {
+      toast.error('That email address looks invalid.');
+      return;
+    }
+    setSendingReset(true);
+    try {
+      await sendPasswordReset(target);
+      toast.success(`Reset link sent to ${target}. Check your inbox.`);
+    } catch (err: any) {
+      const code = err?.code as string | undefined;
+      if (code === 'auth/user-not-found') {
+        toast.error('No account found with that email.');
+      } else if (code === 'auth/invalid-email') {
+        toast.error('That email address looks invalid.');
+      } else if (code === 'auth/network-request-failed') {
+        toast.error('Network error. Check your connection and try again.');
+      } else {
+        console.error('Password reset failed:', err);
+        toast.error(err?.message ?? 'Could not send reset link.');
+      }
+    } finally {
+      setSendingReset(false);
+    }
   };
 
   return (
@@ -88,9 +121,11 @@ export function LoginScreen({ onBack, onLogin }: LoginScreenProps) {
 
           <button
             type="button"
-            className="text-sm text-primary mb-6"
+            onClick={handleForgotPassword}
+            disabled={sendingReset}
+            className="text-sm text-primary mb-6 disabled:opacity-60"
           >
-            Forgot password?
+            {sendingReset ? 'Sending reset link…' : 'Forgot password?'}
           </button>
         </div>
 

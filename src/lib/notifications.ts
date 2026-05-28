@@ -24,6 +24,7 @@ export type StoredNotificationType =
   | 'like'
   | 'comment'
   | 'reply'
+  | 'tagged_post_comment'
   | 'friend_request'
   | 'tag'
 

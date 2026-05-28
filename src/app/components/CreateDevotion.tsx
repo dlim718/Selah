@@ -20,7 +20,7 @@ interface CreateDevotionProps {
     taggedFriends?: { id: string; name: string }[];
     photos?: string[];
   }) => void;
-  friends: { id: string; name: string; avatar: string }[];
+  friends: { id: string; name: string; avatar: string; photo?: string }[];
   /** UID of the signed-in user — used to namespace uploaded photos in Storage. */
   uid: string;
 }
@@ -205,43 +205,55 @@ export function CreateDevotion({ onClose, onSubmit, friends, uid }: CreateDevoti
             </div>
 
             {/* Tag Friends */}
-            <div className="rounded-xl border border-border bg-card p-3.5">
-              <div className="flex items-center justify-between">
+            <div className="rounded-xl border border-border bg-card overflow-hidden">
+              <div className="flex items-center justify-between p-3.5">
                 <div className="flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-primary" />
+                  <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center">
+                    <Tag className="w-3.5 h-3.5 text-primary" />
+                  </div>
                   <span className="text-sm font-medium text-card-foreground">Tag Friends</span>
                   {taggedFriends.length > 0 && (
-                    <span className="text-xs text-muted-foreground">· {taggedFriends.length}</span>
+                    <span className="text-xs font-semibold text-primary bg-primary/10 rounded-full px-2 py-0.5">
+                      {taggedFriends.length}
+                    </span>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowFriendSelector(!showFriendSelector)}
-                  className="text-primary text-sm font-medium"
+                  className="text-primary text-sm font-medium active:opacity-70 transition-opacity"
                 >
                   {showFriendSelector ? 'Done' : taggedFriends.length > 0 ? 'Manage' : 'Add'}
                 </button>
               </div>
 
               {taggedFriends.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-3">
+                <div className="flex flex-wrap gap-1.5 px-3.5 pb-3.5">
                   {taggedFriends.map((id) => {
                     const f = friends.find((x) => x.id === id);
                     if (!f) return null;
                     return (
                       <div
                         key={id}
-                        className="flex items-center gap-1.5 bg-primary/10 text-primary pl-1 pr-2 py-0.5 rounded-full text-xs"
+                        className="flex items-center gap-1.5 bg-primary/10 text-primary pl-1 pr-2.5 py-1 rounded-full text-xs"
                       >
-                        <div className="w-5 h-5 rounded-full bg-primary/20 flex items-center justify-center text-[10px] font-medium">
-                          {f.avatar}
-                        </div>
+                        {f.photo ? (
+                          <img
+                            src={f.photo}
+                            alt={f.name}
+                            className="w-5 h-5 rounded-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-5 h-5 rounded-full bg-primary/20 flex items-center justify-center text-[10px] font-medium">
+                            {f.avatar}
+                          </div>
+                        )}
                         <span className="font-medium">{f.name.split(' ')[0]}</span>
                         <button
                           type="button"
                           onClick={() => toggleFriend(id)}
                           aria-label={`Remove ${f.name}`}
-                          className="text-primary/70 active:text-primary"
+                          className="text-primary/60 active:text-primary -mr-0.5"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -252,11 +264,17 @@ export function CreateDevotion({ onClose, onSubmit, friends, uid }: CreateDevoti
               )}
 
               {showFriendSelector && (
-                <div className="mt-3 pt-3 border-t border-border max-h-48 overflow-y-auto space-y-0.5">
+                <div className="border-t border-border bg-secondary/20 px-2 py-2 max-h-56 overflow-y-auto space-y-1">
                   {friends.length === 0 ? (
-                    <p className="text-xs text-muted-foreground py-3 text-center">
-                      Follow people to tag them in posts.
-                    </p>
+                    <div className="flex flex-col items-center text-center py-6 px-4">
+                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+                        <Tag className="w-4 h-4 text-primary" />
+                      </div>
+                      <p className="text-sm text-foreground mb-0.5">No friends to tag yet</p>
+                      <p className="text-xs text-muted-foreground">
+                        Follow people from the community tab to tag them in posts.
+                      </p>
+                    </div>
                   ) : (
                     friends.map((f) => {
                       const selected = taggedFriends.includes(f.id);
@@ -265,19 +283,38 @@ export function CreateDevotion({ onClose, onSubmit, friends, uid }: CreateDevoti
                           key={f.id}
                           type="button"
                           onClick={() => toggleFriend(f.id)}
-                          className={`w-full flex items-center gap-2.5 px-2 py-2 rounded-lg transition-colors text-left ${
-                            selected ? 'bg-primary/10' : 'active:bg-secondary/40'
+                          className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-lg transition-all text-left border ${
+                            selected
+                              ? 'bg-primary/10 border-primary/30'
+                              : 'border-transparent active:bg-card'
                           }`}
                         >
-                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium text-primary">
-                            {f.avatar}
-                          </div>
-                          <span className="text-sm text-card-foreground flex-1">{f.name}</span>
-                          {selected ? (
-                            <Check className="w-4 h-4 text-primary" />
+                          {f.photo ? (
+                            <img
+                              src={f.photo}
+                              alt={f.name}
+                              className="w-9 h-9 rounded-full object-cover border border-border flex-shrink-0"
+                            />
                           ) : (
-                            <Plus className="w-4 h-4 text-muted-foreground" />
+                            <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-medium text-primary border border-border flex-shrink-0">
+                              {f.avatar}
+                            </div>
                           )}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-card-foreground truncate">{f.name}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {selected ? 'Tagged in this post' : 'Tap to tag'}
+                            </p>
+                          </div>
+                          <div
+                            className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${
+                              selected
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-muted text-muted-foreground'
+                            }`}
+                          >
+                            {selected ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                          </div>
                         </button>
                       );
                     })

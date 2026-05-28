@@ -196,6 +196,30 @@ export async function updateDevotion(args: {
  * Firestore's `in` operator supports up to 30 values; if the caller has more,
  * we just take the first 30. (Sharding is left for later.)
  */
+export async function getDevotion(id: string): Promise<StoredDevotion | null> {
+  const snap = await getDoc(doc(db, 'devotions', id))
+  if (!snap.exists()) return null
+  const data = snap.data() as any
+  return {
+    id: snap.id,
+    authorId: data.authorId,
+    author: data.author ?? '',
+    authorAvatar: data.authorAvatar ?? '',
+    authorPhoto: data.authorPhoto,
+    scripture: data.scripture ?? '',
+    reflection: data.reflection ?? '',
+    logType: data.logType,
+    date: data.date,
+    location: data.location,
+    resources: data.resources,
+    taggedFriends: data.taggedFriends,
+    photos: data.photos,
+    likedBy: Array.isArray(data.likedBy) ? data.likedBy : [],
+    commentCount: typeof data.commentCount === 'number' ? data.commentCount : 0,
+    createdAt: data.createdAt ?? null,
+  }
+}
+
 export function subscribeFeed(
   authorIds: string[],
   onChange: (devotions: StoredDevotion[]) => void
@@ -313,6 +337,35 @@ export async function addComment(args: {
       message: snippet,
       postId: args.devotionId,
     })
+  }
+
+  // Notify anyone tagged on the post (other than the actor, the post author,
+  // and the parent comment author — they've already been notified above).
+  try {
+    const postSnap = await getDoc(doc(db, 'devotions', args.devotionId))
+    const taggedFriends = (postSnap.data() as any)?.taggedFriends
+    if (Array.isArray(taggedFriends) && taggedFriends.length > 0) {
+      const skip = new Set([args.authorId, args.postAuthorId])
+      if (args.parentAuthorId) skip.add(args.parentAuthorId)
+      const recipients = taggedFriends
+        .map((f: any) => f?.id)
+        .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0 && !skip.has(id))
+      const uniqueRecipients = Array.from(new Set(recipients))
+      await Promise.all(
+        uniqueRecipients.map((uid) =>
+          createNotification({
+            userId: uid,
+            actorId: args.authorId,
+            type: 'tagged_post_comment',
+            title: `${args.author} commented on a post you're tagged in`,
+            message: snippet,
+            postId: args.devotionId,
+          })
+        )
+      )
+    }
+  } catch (err) {
+    console.error('Failed to notify tagged friends:', err)
   }
 }
 

@@ -4,6 +4,7 @@ import { UserProfile } from './EditProfile';
 import { DevotionFeed } from './DevotionFeed';
 import { Devotion } from './DevotionCard';
 import { LOG_TYPES, LogType } from './logTypes';
+import { BIBLE_BOOKS } from './bibleBooks';
 
 /**
  * Extract the Bible book from a scripture reference, e.g.
@@ -72,7 +73,17 @@ export function ProfileTab({
     if (book) acc[book] = (acc[book] || 0) + 1;
     return acc;
   }, {});
-  const books = Object.keys(bookCounts).sort((a, b) => a.localeCompare(b));
+  // Canonical Bible ordering for the books dropdown (Genesis → Revelation),
+  // falling back to alphabetical for anything unrecognized.
+  const bookOrder = new Map(BIBLE_BOOKS.map((b, i) => [b, i] as const));
+  const books = Object.keys(bookCounts).sort((a, b) => {
+    const ia = bookOrder.get(a as (typeof BIBLE_BOOKS)[number]);
+    const ib = bookOrder.get(b as (typeof BIBLE_BOOKS)[number]);
+    if (ia !== undefined && ib !== undefined) return ia - ib;
+    if (ia !== undefined) return -1;
+    if (ib !== undefined) return 1;
+    return a.localeCompare(b);
+  });
 
   const devotionsForTypeFacet = bookFilter
     ? devotions.filter((d) => getBibleBook(d.scripture) === bookFilter)
@@ -194,7 +205,12 @@ export function ProfileTab({
         </div>
 
         {profile.bio && (
-          <p className="text-sm text-foreground leading-snug mb-3">{profile.bio}</p>
+          <p
+            className="text-sm text-foreground leading-snug mb-3"
+            style={{ whiteSpace: 'pre-wrap' }}
+          >
+            {profile.bio}
+          </p>
         )}
 
         <div className="flex items-center gap-1.5 flex-wrap">
